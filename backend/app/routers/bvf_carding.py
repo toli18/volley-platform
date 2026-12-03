@@ -419,12 +419,14 @@ def _detail_payload(db: Session, local: BvfCardIndex, current_user: User) -> dic
         if is_univ and athlete_sex_code(athlete) == int(local.sex):
             fits_age, age_reason = True, None
         else:
+            peers = [a for a in member_athletes if a and int(a.id) != int(athlete.id)]
             fits_age, age_reason = athlete_fits_card_index_rules(
                 athlete,
                 season_year=int(year),
                 age=int(local.age),
                 sex=int(local.sex),
                 age_group=local.age_group,
+                roster_peers=peers,
             )
         if not ready:
             all_ready = False
@@ -1568,6 +1570,7 @@ def submit_card_index_to_federation(
         if not all(c["ok"] for c in checklist if c["key"] in ("photo", "egn", "carding_form")):
             missing = [c["label"] for c in checklist if not c["ok"] and c["key"] != "any_doc"]
             not_ready.append(f"{athlete.athlete_name}: {', '.join(missing)}")
+        roster_peers = [m.athlete for m in members if m.athlete]
         ok_fit, age_reason = athlete_can_join_card_index(
             db,
             athlete,
@@ -1576,6 +1579,7 @@ def submit_card_index_to_federation(
             age=int(local.age),
             sex=int(local.sex),
             age_group=local.age_group,
+            roster_peers=roster_peers,
         )
         if not ok_fit:
             age_mismatch.append(f"{athlete.athlete_name}: {age_reason or 'не отговаря на възрастта'}")
@@ -2703,6 +2707,7 @@ def add_players_to_local_card_index(
         if not athlete.bvf_player_id:
             errors.append(f"#{aid} няма БФВ id (не е в СЕК)")
             continue
+        roster_peers = [m.athlete for m in (local.members or []) if m.athlete]
         ok_fit, reason = athlete_can_join_card_index(
             db,
             athlete,
@@ -2711,6 +2716,7 @@ def add_players_to_local_card_index(
             age=int(local.age),
             sex=int(local.sex),
             age_group=local.age_group,
+            roster_peers=roster_peers,
         )
         if not ok_fit:
             errors.append(f"{athlete.athlete_name}: {reason or 'не съвпада с отбора'}")
@@ -3611,6 +3617,7 @@ def _sync_local_members_to_sek_card_index(
             rows.append({**base, "status": "skipped", "detail": "Вече маркиран като в СЕК"})
             continue
         if athlete:
+            roster_peers = [m.athlete for m in (local.members or []) if m.athlete]
             ok_fit, age_reason = athlete_can_join_card_index(
                 db,
                 athlete,
@@ -3620,6 +3627,7 @@ def _sync_local_members_to_sek_card_index(
                 sex=int(local.sex),
                 age_group=local.age_group,
                 universal_ids=universal_ids,
+                roster_peers=roster_peers,
             )
             if not ok_fit:
                 rows.append(

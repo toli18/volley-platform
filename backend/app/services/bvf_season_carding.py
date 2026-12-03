@@ -430,6 +430,9 @@ def athlete_sex_code(athlete: Athlete) -> int | None:
 # Мъже/Жени (99): всички възрасти от клуба (същия пол) — без „две възрасти“.
 AGE_LADDER: tuple[int, ...] = (12, 13, 14, 16, 18, 20, 99)
 
+# БФВ ДП подрастващи: Под 14 = кохорта (season−12) + до 6 от по-ниски (мини/детски).
+U14_LOWER_PLAYUP_MAX = 6
+
 
 def athlete_birth_year(athlete: Athlete) -> int | None:
     by = getattr(athlete, "birth_year", None)
@@ -508,12 +511,51 @@ def resolve_age_code(age: int | None, age_group: str | None = None) -> int:
     return code
 
 
+def u14_cohort_birth_year(season_year: int) -> int:
+    return int(season_year) - 12
+
+
+def is_u14_lower_group_playup(birth_year: int, season_year: int) -> bool:
+    """Мини/детски в Под 14 (брои се към лимита U14_LOWER_PLAYUP_MAX), не кохортата 2014."""
+    try:
+        by = int(birth_year)
+    except (TypeError, ValueError):
+        return False
+    if by == u14_cohort_birth_year(int(season_year)):
+        return False
+    nat = natural_age_code(by, int(season_year))
+    return nat in (12, 13)
+
+
+def count_u14_lower_playups(
+    athletes: list[Athlete],
+    season_year: int,
+    *,
+    exclude_athlete_id: int | None = None,
+) -> int:
+    n = 0
+    for a in athletes:
+        if a is None:
+            continue
+        if exclude_athlete_id is not None and int(a.id) == int(exclude_athlete_id):
+            continue
+        by = athlete_birth_year(a)
+        if by is None:
+            continue
+        if is_u14_lower_group_playup(by, int(season_year)):
+            n += 1
+    return n
+
+
 def allowed_age_codes(birth_year: int, season_year: int) -> set[int]:
     nat = natural_age_code(birth_year, season_year)
     idx = AGE_LADDER.index(nat)
     allowed = {nat}
     if idx + 1 < len(AGE_LADDER):
         allowed.add(AGE_LADDER[idx + 1])
+    # Мини/детски → Под 14 (БФВ; броене в отбора — U14_LOWER_PLAYUP_MAX).
+    if nat in (12, 13):
+        allowed.add(14)
     # Мъже/Жени приемат всички възрасти (вкл. юноши) — освен възрастовите лицензи.
     allowed.add(99)
     return allowed
@@ -544,6 +586,13 @@ def card_index_age_rule_hint(season_year: int, age_code: int, age_group: str | N
             f"{label}: всички състезатели от клуба със същия пол "
             f"(без ограничение по възраст / „две възрасти“)."
         )
+    if int(code) == 14:
+        cohort = u14_cohort_birth_year(int(season_year))
+        return (
+            f"{label} сезон {season_year}: родени {cohort} (своя група) + "
+            f"до {U14_LOWER_PLAYUP_MAX} от по-ниски (мини/детски, напр. {cohort - 1} / {cohort - 2}). "
+            "Една стъпка нагоре за останалите групи."
+        )
     years = birth_years_for_age_code(season_year, code)
     if not years:
         return f"{label}: няма допустими години на раждане."
@@ -565,6 +614,7 @@ def athlete_fits_card_index_rules(
     age: int,
     sex: int,
     age_group: str | None = None,
+    roster_peers: list[Athlete] | None = None,
 ) -> tuple[bool, str | None]:
     """Пол + възраст: юношески = своя/една нагоре; Мъже/Жени = само пол."""
     want_sex = int(sex)
@@ -590,6 +640,18 @@ def athlete_fits_card_index_rules(
             f"родени {by} са за {age_group_label(nat)}, не за {age_group_label(age_code)} "
             f"(разрешена е само една група нагоре)"
         )
+    if int(age_code) == 14 and is_u14_lower_group_playup(by, int(season_year)) and roster_peers is not None:
+        already = count_u14_lower_playups(
+            roster_peers,
+            int(season_year),
+            exclude_athlete_id=int(athlete.id),
+        )
+        if already >= U14_LOWER_PLAYUP_MAX:
+            return (
+                False,
+                f"В Под 14 са допустими най-много {U14_LOWER_PLAYUP_MAX} състезателя от по-ниски групи "
+                f"(мини/детски); в отбора вече има {already}.",
+            )
     return True, None
 
 
@@ -615,6 +677,7 @@ def athlete_can_join_card_index(
     sex: int,
     age_group: str | None = None,
     universal_ids: set[int] | None = None,
+    roster_peers: list[Athlete] | None = None,
 ) -> tuple[bool, str | None]:
     """Стандартни СЕК правила или универсален състезател (същия пол) за сезона."""
     ok, reason = athlete_fits_card_index_rules(
@@ -623,6 +686,7 @@ def athlete_can_join_card_index(
         age=int(age),
         sex=int(sex),
         age_group=age_group,
+        roster_peers=roster_peers,
     )
     if ok:
         return True, None

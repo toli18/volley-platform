@@ -43,7 +43,14 @@ function sexLabel(sex) {
 function memberAgeNote(m, year, detail) {
   if (m.is_universal) return null;
   if (m.fits_age === false && m.age_reason) return m.age_reason;
-  const fit = athleteFitsAgeGroup(m.birth_year, year, detail?.age, detail?.age_group);
+  const fit = athleteFitsAgeGroup(
+    m.birth_year,
+    year,
+    detail?.age,
+    detail?.age_group,
+    detail?.members,
+    m.athlete_id,
+  );
   return fit.ok ? null : fit.reason;
 }
 
@@ -149,7 +156,13 @@ export default function CoachBvfCardIndexDetail() {
       eligible.filter((a) => {
         if (memberIds.has(a.id)) return false;
         if (a.is_universal) return true;
-        const fit = athleteFitsAgeGroup(a.birth_year, year, detail?.age, detail?.age_group);
+        const fit = athleteFitsAgeGroup(
+          a.birth_year,
+          year,
+          detail?.age,
+          detail?.age_group,
+          detail?.members,
+        );
         return fit.ok;
       }),
     [eligible, memberIds, year, detail],
@@ -243,7 +256,13 @@ export default function CoachBvfCardIndexDetail() {
     if (!athleteId) return;
     const row = eligible.find((a) => a.id === athleteId);
     if (!row?.is_universal) {
-      const fit = athleteFitsAgeGroup(row?.birth_year, year, detail?.age, detail?.age_group);
+      const fit = athleteFitsAgeGroup(
+        row?.birth_year,
+        year,
+        detail?.age,
+        detail?.age_group,
+        detail?.members,
+      );
       if (!fit.ok) {
         toast.error(fit.reason || "Не отговаря на възрастта на отбора.");
         return;

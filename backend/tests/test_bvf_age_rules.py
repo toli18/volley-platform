@@ -10,11 +10,13 @@ if _BACKEND_DIR not in sys.path:
     sys.path.insert(0, _BACKEND_DIR)
 
 from app.services.bvf_season_carding import (  # noqa: E402
+    U14_LOWER_PLAYUP_MAX,
     _docs_count_as_form_03,
     _local_card_index_locked_by_sek,
     allowed_age_codes,
     athlete_can_join_card_index,
     athlete_fits_card_index_rules,
+    is_u14_lower_group_playup,
     natural_age_code,
     platform_age_sex_from_sek_card_index,
     sek_card_index_multipart_age,
@@ -45,10 +47,34 @@ class BvfAgeCohortTests(unittest.TestCase):
 
     def test_play_up_one_group_only(self):
         # Юношески: своя + една нагоре; Мъже/Жени (99) винаги са опция.
-        self.assertEqual(allowed_age_codes(2016, 2026), {12, 13, 99})  # Детски → Мини
+        self.assertEqual(allowed_age_codes(2016, 2026), {12, 13, 14, 99})  # Детски → Мини / Под 14
         self.assertEqual(allowed_age_codes(2015, 2026), {13, 14, 99})  # Мини → Под 14
         self.assertEqual(allowed_age_codes(2014, 2026), {14, 16, 99})  # Под 14 → Под 16
         self.assertNotIn(16, allowed_age_codes(2016, 2026))  # без прескачане в юношески
+
+    def test_u14_detski_2016_can_play_up(self):
+        girl = SimpleNamespace(gender="female", birth_year=2016, birth_date=None, egn=None, id=1)
+        ok, reason = athlete_fits_card_index_rules(
+            girl, season_year=2026, age=14, sex=1, age_group="Момичета под 14г."
+        )
+        self.assertTrue(ok, msg=reason)
+        self.assertTrue(is_u14_lower_group_playup(2016, 2026))
+
+    def test_u14_lower_playup_cap(self):
+        peers = [
+            SimpleNamespace(id=i, gender="female", birth_year=2016, birth_date=None, egn=None)
+            for i in range(2, 2 + U14_LOWER_PLAYUP_MAX)
+        ]
+        newbie = SimpleNamespace(id=99, gender="female", birth_year=2016, birth_date=None, egn=None)
+        ok, reason = athlete_fits_card_index_rules(
+            newbie,
+            season_year=2026,
+            age=14,
+            sex=1,
+            roster_peers=peers,
+        )
+        self.assertFalse(ok)
+        self.assertIn("6", reason or "")
 
     def test_men_women_accept_all_ages_same_sex(self):
         """Мъже/Жени: всички възрасти от клуба — без „две възрасти“."""
