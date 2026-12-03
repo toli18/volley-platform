@@ -1,0 +1,117 @@
+import { useCallback, useEffect, useState } from "react";
+
+import axiosInstance from "../../utils/apiClient";
+import { API_PATHS } from "../../utils/apiPaths";
+import { normalizeError } from "../../utils/normalizeError";
+import { Button, Card } from "../ui";
+
+export default function StripeConnectCard({ toast }) {
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState(null);
+
+  const load = useCallback(async () => {
+    try {
+      setLoading(true);
+      const res = await axiosInstance.get(API_PATHS.CLUB_STRIPE_CONNECT_STATUS);
+      setStatus(res.data || {});
+    } catch (err) {
+      toast?.error(normalizeError(err, "Неуспешно зареждане на Stripe статус."));
+    } finally {
+      setLoading(false);
+    }
+  }, [toast]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const startOnboarding = async () => {
+    try {
+      setBusy(true);
+      const res = await axiosInstance.post(API_PATHS.CLUB_STRIPE_CONNECT_ONBOARDING, null, {
+        params: { return_path: "/coach/bvf-admin", refresh_path: "/coach/bvf-admin" },
+      });
+      const url = res.data?.url;
+      if (url) window.location.href = url;
+      else toast?.error("Stripe не върна линк за onboarding.");
+    } catch (err) {
+      toast?.error(normalizeError(err, "Неуспешен Stripe onboarding."));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const toggleOnline = async (enabled) => {
+    try {
+      setBusy(true);
+      const res = await axiosInstance.put(API_PATHS.CLUB_STRIPE_ONLINE_PAYMENTS, { enabled });
+      setStatus(res.data || {});
+      toast?.success(
+        enabled
+          ? "Онлайн плащанията са включени за родителския портал."
+          : "Онлайн плащанията са изключени.",
+      );
+    } catch (err) {
+      toast?.error(normalizeError(err, "Неуспешна промяна."));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (loading) {
+    return <p className="uiMuted" style={{ margin: 0 }}>Зареждане Stripe…</p>;
+  }
+
+  const configured = Boolean(status?.configured);
+  const charges = Boolean(status?.charges_enabled);
+  const online = Boolean(status?.online_payments_enabled);
+
+  return (
+    <Card
+      title="Онлайн такси (Stripe)"
+      subtitle="Плащания с карта в EUR към банковата сметка на клуба. Volley Coach: 0% такса."
+    >
+      {!configured ? (
+        <p className="uiMuted" style={{ marginTop: 0 }}>
+          Платформата още не е свързана със Stripe (липсва STRIPE_SECRET_KEY на сървъра).
+        </p>
+      ) : (
+        <>
+          <p className="uiMuted" style={{ marginTop: 0, fontSize: 14 }}>
+            Статус:{" "}
+            {charges ? (
+              <span className="uiBadge uiBadge--success">Сметката приема плащания</span>
+            ) : (
+              <span className="uiBadge uiBadge--warning">Нужен onboarding</span>
+            )}{" "}
+            {online ? (
+              <span className="uiBadge uiBadge--info">Включено за родители</span>
+            ) : (
+              <span className="uiBadge uiBadge--secondary">Изключено за родители</span>
+            )}
+          </p>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }}>
+            <Button type="button" variant="primary" disabled={busy} onClick={startOnboarding}>
+              {charges ? "Обнови данни в Stripe" : "Свържи банкова сметка"}
+            </Button>
+            {charges ? (
+              online ? (
+                <Button type="button" variant="secondary" disabled={busy} onClick={() => toggleOnline(false)}>
+                  Спри онлайн плащания
+                </Button>
+              ) : (
+                <Button type="button" variant="secondary" disabled={busy} onClick={() => toggleOnline(true)}>
+                  Включи за родители
+                </Button>
+              )
+            ) : null}
+            <Button type="button" variant="ghost" disabled={busy} onClick={load}>
+              Обнови
+            </Button>
+          </div>
+        </>
+      )}
+    </Card>
+  );
+}

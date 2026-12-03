@@ -7,6 +7,7 @@ import { Button, Card, EmptyState, Input, PageHero } from "../../components/ui";
 import BvfClubAthletesSekCard from "../../components/athletes/BvfClubAthletesSekCard";
 import BvfClubPhysicalSyncCard from "../../components/athletes/BvfClubPhysicalSyncCard";
 import MembershipConsentTemplateCard from "../../components/athletes/MembershipConsentTemplateCard";
+import StripeConnectCard from "../../components/fees/StripeConnectCard";
 import CoachBvfCardIndexes from "./CoachBvfCardIndexes";
 import axiosInstance from "../../utils/apiClient";
 import { API_PATHS } from "../../utils/apiPaths";
@@ -308,7 +309,12 @@ export default function CoachBvfAdmin() {
 
       {pageTab === "cards" ? <CoachBvfCardIndexes embedded /> : null}
 
-      {pageTab === "consent" ? <MembershipConsentTemplateCard toast={toast} /> : null}
+      {pageTab === "consent" ? (
+        <div style={{ display: "grid", gap: 16 }}>
+          <StripeConnectCard toast={toast} />
+          <MembershipConsentTemplateCard toast={toast} />
+        </div>
+      ) : null}
 
       {pageTab === "link" ? (
         <>

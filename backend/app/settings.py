@@ -88,6 +88,10 @@ class Settings(BaseSettings):
         env="CORS_EXTRA_ORIGINS",
         description="Comma-separated extra origins for browser calls (public schedule embed).",
     )
+    stripe_secret_key: Optional[str] = Field(default=None, env="STRIPE_SECRET_KEY")
+    stripe_webhook_secret: Optional[str] = Field(default=None, env="STRIPE_WEBHOOK_SECRET")
+    stripe_connect_country: str = Field(default="BG", env="STRIPE_CONNECT_COUNTRY")
+
     api_public_url: Optional[str] = Field(
         default=None,
         validation_alias=AliasChoices(

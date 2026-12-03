@@ -49,6 +49,8 @@ from app.schemas.parent_portal import (
     ParentCardingFormStatus,
     ParentCardingParent2SignRequest,
     ParentCurrentMonthFee,
+    ParentFeeCheckoutRequest,
+    ParentFeeCheckoutResponse,
     ParentFeeCoachContact,
     ParentMembershipConsentForm,
     ParentMembershipConsentSignRequest,
@@ -905,11 +907,18 @@ def _build_parent_athlete_profile(db: Session, athlete: Athlete) -> ParentAthlet
     current_pay = pay_map.get(this_month) if fees_visible else None
     last_pay_row, last_pay_mk = _last_payment(pay_map) if fees_visible else (None, None)
     due_date_iso = _fee_due_date_iso(this_month, due_day) if fees_visible else None
+    from app.services.stripe_fees import club_stripe_ready
+
+    stripe_checkout = bool(club_row and club_stripe_ready(club_row))
     if fees_visible:
+        paid_this_month = this_month in pay_map
+        payable = float(fee_cfg["fee_amount"]) if not paid_this_month else 0.0
         current_month_fee = ParentCurrentMonthFee(
             month_key=this_month,
-            paid=this_month in pay_map,
+            paid=paid_this_month,
             amount=float(current_pay.amount or 0) if current_pay else 0.0,
+            payable_amount=payable,
+            online_checkout_available=stripe_checkout and not paid_this_month and payable > 0,
             paid_at=current_pay.paid_at if current_pay else None,
             due_day=due_day,
             due_date=due_date_iso,
@@ -1236,6 +1245,47 @@ def _parent_athlete_photo_response(db: Session, athlete: Athlete) -> Response:
     if not data:
         raise HTTPException(status_code=404, detail="Няма снимка")
     return Response(content=data, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=3600"})
+
+
+@router.post("/parent-portal/me/fee-checkout", response_model=ParentFeeCheckoutResponse)
+def parent_fee_checkout_me(
+    body: ParentFeeCheckoutRequest,
+    db: Session = Depends(get_db),
+    athlete: Athlete = Depends(get_current_parent_athlete),
+):
+    from app.services.stripe_fees import create_parent_fee_checkout_session
+
+    month_key = (body.month_key or _month_key_now()).strip()
+    url = create_parent_fee_checkout_session(
+        db,
+        athlete,
+        month_key=month_key,
+        success_path="/parent/portal",
+        cancel_path="/parent/portal",
+    )
+    return ParentFeeCheckoutResponse(checkout_url=url)
+
+
+@router.post("/parent-portal/{token}/fee-checkout", response_model=ParentFeeCheckoutResponse)
+def parent_fee_checkout_token(
+    token: str,
+    body: ParentFeeCheckoutRequest,
+    db: Session = Depends(get_db),
+):
+    from app.services.stripe_fees import create_parent_fee_checkout_session
+
+    athlete = _resolve_parent_portal_athlete(db, token)
+    month_key = (body.month_key or _month_key_now()).strip()
+    safe_token = (token or "").strip()
+    path = f"/parent/{safe_token}"
+    url = create_parent_fee_checkout_session(
+        db,
+        athlete,
+        month_key=month_key,
+        success_path=path,
+        cancel_path=path,
+    )
+    return ParentFeeCheckoutResponse(checkout_url=url)
 
 
 @router.get("/parent-portal/me", response_model=ParentAthleteProfileResponse)

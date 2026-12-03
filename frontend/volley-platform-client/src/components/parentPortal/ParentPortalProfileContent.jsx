@@ -1,3 +1,5 @@
+import { useState } from "react";
+
 import ParentPushPrompt from "./ParentPushPrompt";
 import ParentScheduleViews from "./ParentScheduleViews";
 import { ParentPortalTabPanel } from "./ParentPortalLayout";
@@ -9,6 +11,7 @@ import ParentSchoolExcuseSection from "./ParentSchoolExcuseSection";
 import { IconCalendar, IconEuro } from "./parentPortalIcons";
 import { Button, Card, EmptyState, Input } from "../ui";
 import { formatMoney } from "../../utils/currency";
+import { normalizeError } from "../../utils/normalizeError";
 import { competitionKindLabel, isCompetitionEvent } from "../../utils/competitionKinds";
 import { abbreviateTeamName } from "../../utils/parentPortalSchedule";
 import axiosInstance from "../../utils/apiClient";
@@ -128,6 +131,10 @@ function FeeHighlightBody({
   formatPaidAtBg,
   formatFeeDueLabel,
   onOpenFees,
+  onlineCheckoutAvailable,
+  payableAmount,
+  onPayOnline,
+  payBusy,
 }) {
   const statusBadge = currentFee?.paid ? (
     <button type="button" className="uiBadge uiBadge--success parentPortalFeeStatusBadgeBtn" onClick={onOpenFees}>
@@ -158,6 +165,23 @@ function FeeHighlightBody({
       ) : (
         <>
           <p className="parentPortalHighlightMain">{statusBadge}</p>
+          {payableAmount > 0 ? (
+            <p className="parentPortalHighlightDetail">
+              Дължима сума: <strong>{formatMoney(payableAmount)}</strong>
+            </p>
+          ) : null}
+          {onlineCheckoutAvailable ? (
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              disabled={payBusy}
+              onClick={onPayOnline}
+              style={{ marginTop: 8 }}
+            >
+              {payBusy ? "Подготовка…" : "Плати с карта (Stripe)"}
+            </Button>
+          ) : null}
           <p className="parentPortalHighlightDetail parentPortalHighlightDetail--feeDue">
             <span className="uiBadge uiBadge--warning">Срок</span> {formatFeeDueLabel(feeDueDay, currentFee?.month_key)}
           </p>
@@ -209,6 +233,7 @@ export default function ParentPortalProfileContent({
   setProfileSection,
   onProfileRefresh,
 }) {
+  const [payBusy, setPayBusy] = useState(false);
   const feesEnabled = profile.monthly_fees_enabled !== false;
   const currentFee = profile.current_month_fee;
   const feeCoach = profile.fee_coach || {};
@@ -241,6 +266,23 @@ export default function ParentPortalProfileContent({
     onSwitchTab?.("profile", "fees");
   };
 
+  const handlePayOnline = async () => {
+    if (!currentFee?.online_checkout_available || currentFee?.paid) return;
+    try {
+      setPayBusy(true);
+      const path = isSession
+        ? API_PATHS.PARENT_PORTAL_FEE_CHECKOUT_ME
+        : API_PATHS.PARENT_PORTAL_FEE_CHECKOUT_TOKEN(token);
+      const res = await axiosInstance.post(path, { month_key: currentFee.month_key });
+      const url = res.data?.checkout_url;
+      if (url) window.location.href = url;
+    } catch (err) {
+      window.alert(normalizeError(err, "Неуспешно стартиране на плащането."));
+    } finally {
+      setPayBusy(false);
+    }
+  };
+
   const eventsBlock = (
     <section className="parentPortalHighlightCard parentPortalHighlightCard--schedule">
       <h2 className="parentPortalHighlightTitle parentPortalHighlightTitle--desktop">Следващи събития</h2>
@@ -271,6 +313,10 @@ export default function ParentPortalProfileContent({
         formatPaidAtBg={formatPaidAtBg}
         formatFeeDueLabel={formatFeeDueLabel}
         onOpenFees={openFees}
+        onlineCheckoutAvailable={Boolean(currentFee?.online_checkout_available)}
+        payableAmount={Number(currentFee?.payable_amount || 0)}
+        onPayOnline={handlePayOnline}
+        payBusy={payBusy}
       />
       <Button type="button" variant="secondary" size="sm" onClick={openFees} style={{ marginTop: 10 }}>
         Към такси
@@ -358,6 +404,16 @@ export default function ParentPortalProfileContent({
         <PeriodFilterSelect id="parent-fees-period" value={feesPeriod} onChange={setFeesPeriod} options={feesOptions} />
       }
     >
+      {!currentFee?.paid && currentFee?.online_checkout_available ? (
+        <div style={{ marginBottom: 12 }}>
+          <p className="uiMuted" style={{ marginTop: 0 }}>
+            Текущ месец ({formatMonthKey(currentFee?.month_key)}): {formatMoney(currentFee?.payable_amount || 0)}
+          </p>
+          <Button type="button" variant="primary" disabled={payBusy} onClick={handlePayOnline}>
+            {payBusy ? "Подготовка…" : "Плати с карта (Stripe)"}
+          </Button>
+        </div>
+      ) : null}
       {visiblePayments.length === 0 ? (
         <EmptyState title="Няма записани такси" description="Историята ще се появи след първото плащане." />
       ) : (

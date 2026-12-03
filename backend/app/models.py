@@ -110,6 +110,11 @@ class Club(Base):
     membership_consent_fee_due_day = Column(Integer, nullable=True)
     # Месечни такси в платформата (родител + меню на треньор). Default: включени.
     monthly_fees_enabled = Column(Boolean, nullable=False, default=True)
+    # Stripe Connect: плащания с карта към сметка на клуба (Volley Coach 0% такса)
+    stripe_connect_account_id = Column(String(64), nullable=True, unique=True, index=True)
+    stripe_charges_enabled = Column(Boolean, nullable=False, default=False)
+    stripe_payouts_enabled = Column(Boolean, nullable=False, default=False)
+    stripe_online_payments_enabled = Column(Boolean, nullable=False, default=False)
     # Освобождаване над възраст (към 1 ян.); важи от fee_age_exempt_from_month нататък.
     fee_age_exempt_enabled = Column(Boolean, nullable=False, default=False)
     fee_age_exempt_min_age = Column(Integer, nullable=False, default=18)
@@ -904,6 +909,8 @@ class AthletePayment(Base):
     month_key = Column(String(7), nullable=False, index=True)  # YYYY-MM
     amount = Column(Float, nullable=False)
     paid_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    payment_source = Column(String(16), nullable=False, default="manual")  # manual | stripe
+    stripe_checkout_session_id = Column(String(255), nullable=True, unique=True, index=True)
     note = Column(Text, nullable=True)
     created_at = Column(DateTime, server_default=func.now())
 

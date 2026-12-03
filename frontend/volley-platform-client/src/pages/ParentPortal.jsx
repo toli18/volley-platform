@@ -185,6 +185,19 @@ export default function ParentPortal() {
     navigate({ pathname: location.pathname, search: nextSearch }, { replace: true });
   }, [location.search, location.pathname, loadProfile, navigate]);
 
+  useEffect(() => {
+    try {
+      const q = new URLSearchParams(location.search).get("fee_payment");
+      if (q === "success") {
+        setActiveTab("profile");
+        setProfileSection("fees");
+        loadProfile({ silent: true });
+      }
+    } catch {
+      /* ignore */
+    }
+  }, [location.search, loadProfile]);
+
   const handleAckScheduleChange = useCallback(
     async (payload) => {
       try {

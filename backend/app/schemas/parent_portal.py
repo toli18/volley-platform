@@ -293,11 +293,21 @@ class ParentCurrentMonthFee(BaseModel):
     month_key: str
     paid: bool = False
     amount: float = 0.0
+    payable_amount: float = 0.0
+    online_checkout_available: bool = False
     paid_at: Optional[datetime] = None
     due_day: int = 10
     due_date: Optional[str] = None  # YYYY-MM-DD for current month
     last_paid_at: Optional[datetime] = None
     last_paid_month_key: Optional[str] = None
+
+
+class ParentFeeCheckoutRequest(BaseModel):
+    month_key: Optional[str] = Field(None, pattern=r"^\d{4}-\d{2}$")
+
+
+class ParentFeeCheckoutResponse(BaseModel):
+    checkout_url: str
 
 
 class ParentAthleteProfileResponse(BaseModel):
