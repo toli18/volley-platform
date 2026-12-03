@@ -37,6 +37,21 @@ export function monthNameFromKey(monthKey) {
   return MONTHS_BG[m] || "";
 }
 
+/** YYYY-MM → „ноември 2026“ (такси, напомняния). */
+export function formatFeesMonthLabel(monthKey) {
+  if (!monthKey || !/^\d{4}-\d{2}$/.test(String(monthKey))) return monthKey || "";
+  const year = String(monthKey).split("-")[0];
+  const name = monthNameFromKey(monthKey);
+  return name ? `${name} ${year}` : monthKey;
+}
+
+/** YYYY-MM → „ноември 2026 г.“ */
+export function formatFeesMonthLabelLong(monthKey) {
+  const base = formatFeesMonthLabel(monthKey);
+  if (!base || base === monthKey) return base;
+  return `${base} г.`;
+}
+
 /** „2 състезания през май“ */
 export function formatCompetitionsMonthLabel(count, monthKey) {
   const month = monthNameFromKey(monthKey);

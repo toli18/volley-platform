@@ -5,6 +5,7 @@ import AthleteMembershipChips from "../../components/athletes/AthleteMembershipC
 import FeesMonthSummaryBar from "../../components/fees/FeesMonthSummaryBar";
 import { Button, EmptyState, Input, Modal } from "../../components/ui";
 import SearchField from "../../components/ui/SearchField";
+import { formatFeesMonthLabel } from "../../utils/parentPortalDates";
 
 const PAY_FILTERS = [
   { id: "all", label: "Всички" },
@@ -137,6 +138,7 @@ export default function MonthlyFeesCoachView({
 }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const [actionAthlete, setActionAthlete] = useState(null);
+  const monthLabel = formatFeesMonthLabel(remindMonth);
 
   const countLabel =
     query.trim() || payFilter !== "all" ? `${filteredCount} от ${athletesCount}` : `Общо ${athletesCount} в клуба`;
@@ -170,7 +172,7 @@ export default function MonthlyFeesCoachView({
           </div>
           <FeesMonthSummaryBar summary={monthSummary} isHeadCoach={isHeadCoach} totalClubAthletes={athletesCount} />
           <Button type="button" className="feesRemindVisibleBtn" disabled={busy} onClick={onRemind}>
-            Напомни неплатилите за {remindMonth}
+            Напомни неплатилите за {monthLabel}
           </Button>
           <div className="athletesHubFilters" role="group" aria-label="Филтър плащане">
             {PAY_FILTERS.map((f) => (
@@ -224,7 +226,7 @@ export default function MonthlyFeesCoachView({
                             : "без СЕК"}
                         </span>
                       </p>
-                      <AthleteMembershipChips dense teamNames={a.team_names} cardedTeams={a.carded_teams} />
+                      <AthleteMembershipChips dense groupsOnly teamNames={a.team_names} cardedTeams={a.carded_teams} />
                       <span
                         className={`feesAthleteCardCompactPay uiBadge ${
                           exempt ? "" : paid ? "uiBadge--success" : "uiBadge--danger"
@@ -232,7 +234,7 @@ export default function MonthlyFeesCoachView({
                       >
                         {exempt
                           ? "освободен"
-                          : `${remindMonth}: ${paid ? "платено" : "липсва"}`}
+                          : `${monthLabel}: ${paid ? "платено" : "липсва"}`}
                       </span>
                     </div>
                     <div className="feesAthleteCardCompactActions">

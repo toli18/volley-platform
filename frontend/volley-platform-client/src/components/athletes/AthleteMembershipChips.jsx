@@ -6,14 +6,18 @@ export default function AthleteMembershipChips({
   cardedTeams = [],
   dense = false,
   showEmpty = false,
+  /** Само тренировъчни групи (без СЕК картотеки). */
+  groupsOnly = false,
 }) {
   const teams = Array.isArray(teamNames) ? teamNames.filter(Boolean) : [];
-  const carded = Array.isArray(cardedTeams)
-    ? cardedTeams
-        .map((c) => (typeof c === "string" ? c : c?.label))
-        .map((label) => compactSekCardLabel(label) || label)
-        .filter(Boolean)
-    : [];
+  const carded = groupsOnly
+    ? []
+    : (Array.isArray(cardedTeams)
+        ? cardedTeams
+            .map((c) => (typeof c === "string" ? c : c?.label))
+            .map((label) => compactSekCardLabel(label) || label)
+            .filter(Boolean)
+        : []);
 
   if (!teams.length && !carded.length && !showEmpty) return null;
 

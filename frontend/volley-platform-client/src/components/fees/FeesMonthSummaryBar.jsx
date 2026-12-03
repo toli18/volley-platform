@@ -64,9 +64,9 @@ export default function FeesMonthSummaryBar({ summary, isHeadCoach = false, tota
                   <strong>{row.coach_name}</strong> {formatMoney(row.total_collected)}{" "}
                   <span
                     className="feesMonthSummaryCoachRatio"
-                    title="Платили / неплатили за месеца"
+                    title="Платили и дължащи за месеца"
                   >
-                    ({row.paid_count}/{row.unpaid_count})
+                    ({row.paid_count} платили · {row.unpaid_count} дължат)
                   </span>
                 </span>
               ))}

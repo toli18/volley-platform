@@ -14,6 +14,7 @@ import { Button, Card, EmptyState, Input, Modal, PageHero, ResponsiveDataView, T
 import { normalizeError } from "../utils/normalizeError";
 import { AMOUNT_INPUT_PLACEHOLDER, formatMoney } from "../utils/currency";
 import { filterFeesAthletes } from "../utils/feesAthleteSearch";
+import { formatFeesMonthLabel } from "../utils/parentPortalDates";
 import {
   athleteToIdentityForm,
   buildAthletePayload,
@@ -516,7 +517,7 @@ export default function MonthlyFees() {
   };
 
   const remindUnpaidFees = async () => {
-    const monthLabel = remindMonth;
+    const monthLabel = formatFeesMonthLabel(remindMonth);
     const scopeLabel = isHeadCoach
       ? coachFilter
         ? `неплатилите при избрания треньор за ${monthLabel}`
@@ -807,7 +808,7 @@ export default function MonthlyFees() {
                           : "без СЕК"}
                       </span>
                     </div>
-                    <AthleteMembershipChips dense teamNames={a.team_names} cardedTeams={a.carded_teams} />
+                    <AthleteMembershipChips dense groupsOnly teamNames={a.team_names} cardedTeams={a.carded_teams} />
                   </div>
                   <div className="feesAthleteCardRow">
                     <div>Родител: {a.parent_name || "—"}</div>
@@ -822,9 +823,10 @@ export default function MonthlyFees() {
                   <div className="feesAthleteCardMonths">
                     {lastMonths(3).map((monthKey) => {
                       const paid = (a.recent_payments || []).find((p) => p.month_key === monthKey);
+                      const label = formatFeesMonthLabel(monthKey);
                       return (
                         <span key={`${a.id}-${monthKey}`} className={`uiBadge ${paid ? "uiBadge--success" : "uiBadge--danger"}`}>
-                          {paid ? `${monthKey}: платено` : `${monthKey}: липсва`}
+                          {paid ? `${label}: платено` : `${label}: липсва`}
                         </span>
                       );
                     })}
@@ -904,7 +906,7 @@ export default function MonthlyFees() {
                               : "без СЕК"}
                           </span>
                         </div>
-                        <AthleteMembershipChips dense teamNames={a.team_names} cardedTeams={a.carded_teams} />
+                        <AthleteMembershipChips dense groupsOnly teamNames={a.team_names} cardedTeams={a.carded_teams} />
                       </TableCell>
                       <TableCell>
                         <div>Родител: {a.parent_name || "-"}</div>
@@ -920,9 +922,10 @@ export default function MonthlyFees() {
                         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                           {lastMonths(3).map((monthKey) => {
                             const paid = (a.recent_payments || []).find((p) => p.month_key === monthKey);
+                            const label = formatFeesMonthLabel(monthKey);
                             return (
                               <span key={`${a.id}-${monthKey}`} className={`uiBadge ${paid ? "uiBadge--success" : "uiBadge--danger"}`}>
-                                {paid ? `${monthKey}: платено` : `${monthKey}: липсва`}
+                                {paid ? `${label}: платено` : `${label}: липсва`}
                               </span>
                             );
                           })}
