@@ -396,8 +396,13 @@ export default function CoachBvfCardIndexDetail() {
     const msg =
       data?.message ||
       `В СЕК: ${data?.sek_roster_count ?? "?"}, добавени ${data?.players_added ?? 0}.`;
-    if (failed > 0) {
-      toast.error(msg);
+    const syncErrors = syncRows.filter((r) => r?.status === "error");
+    if (failed > 0 || syncErrors.length) {
+      const extra = syncErrors
+        .map((r) => `${r?.athlete_name || "?"}: ${r?.detail || "грешка"}`)
+        .slice(0, 4)
+        .join("; ");
+      toast.error(extra ? `${msg} ${extra}${syncErrors.length > 4 ? "…" : ""}` : msg);
     } else if (noSekId.length) {
       const names = noSekId
         .map((r) => r?.athlete_name || `#${r?.athlete_id}`)

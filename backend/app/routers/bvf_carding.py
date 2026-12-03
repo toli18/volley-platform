@@ -184,8 +184,29 @@ def _member_can_remove_from_roster(mem: BvfCardIndexMember, local: BvfCardIndex)
     return not _member_on_signed_sek_license(mem, local)
 
 
+def _ensure_member_bvf_player_id(mem: BvfCardIndexMember, athlete: Athlete | None) -> int | None:
+    """Профилът е източник на истина; членството понякога пази остарял БФВ id."""
+    apid: int | None = None
+    if athlete and getattr(athlete, "bvf_player_id", None):
+        try:
+            apid = int(athlete.bvf_player_id)
+        except (TypeError, ValueError):
+            apid = None
+    mpid: int | None = None
+    if mem.bvf_player_id:
+        try:
+            mpid = int(mem.bvf_player_id)
+        except (TypeError, ValueError):
+            mpid = None
+    if apid is not None:
+        if mpid != apid:
+            mem.bvf_player_id = apid
+        return apid
+    return mpid
+
+
 def _member_needs_sek_sync(mem: BvfCardIndexMember, local: BvfCardIndex, active_sek_id: int | None) -> bool:
-    if not mem.bvf_player_id:
+    if not _ensure_member_bvf_player_id(mem, mem.athlete):
         return False
     if not mem.synced:
         return True
@@ -522,11 +543,6 @@ def _extract_sek_license_player_id(row: dict) -> int | None:
             return int(val)
         except (TypeError, ValueError):
             continue
-    if not isinstance(nested, dict) and row.get("id") is not None:
-        try:
-            return int(row["id"])
-        except (TypeError, ValueError):
-            pass
     return None
 
 
@@ -3424,7 +3440,7 @@ def _reconcile_members_with_sek_roster(
     on_sek = _sek_player_ids_on_card_index(token, cid)
     reset = 0
     for mem in local.members or []:
-        pid = mem.bvf_player_id
+        pid = _ensure_member_bvf_player_id(mem, mem.athlete)
         if not pid:
             if mem.synced:
                 mem.synced = False
@@ -3570,11 +3586,7 @@ def _sync_local_members_to_sek_card_index(
     rows: list[dict[str, Any]] = []
     for mem in local.members or []:
         athlete = mem.athlete
-        # Членството понякога има празен bvf_player_id, макар профилът вече да е свързан със СЕК.
-        apid = int(athlete.bvf_player_id) if athlete and getattr(athlete, "bvf_player_id", None) else None
-        if apid and not mem.bvf_player_id:
-            mem.bvf_player_id = apid
-        eff_pid = int(mem.bvf_player_id) if mem.bvf_player_id else None
+        eff_pid = _ensure_member_bvf_player_id(mem, athlete)
         base: dict[str, Any] = {
             "athlete_id": mem.athlete_id,
             "athlete_name": athlete.athlete_name if athlete else None,
