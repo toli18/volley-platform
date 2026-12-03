@@ -451,11 +451,11 @@ def _detail_payload(db: Session, local: BvfCardIndex, current_user: User) -> dic
         "sek_license_ids": _sek_license_ids_for_local(local),
         "sek_submit_hint": (
             "Лицензът в СЕК е заключен. Новите състезатели остават в този списък; "
-            "„Запиши в СЕК“ ще отвори допълнителен лиценз само за тях."
+            "„Импортирай“ ще отвори допълнителен лиценз само за тях."
             if _card_index_locked_by_sek(local)
             else (
                 "Лицензът в СЕК е отворен (вкл. „върнат за редакция“). "
-                "Добавяй състезатели локално, после „Обнови състава в СЕК“ или „Запиши в СЕК“."
+                "Добавяй състезатели локално, после „Обнови състава в СЕК“ или „Импортирай“."
                 if local.bvf_card_index_id
                 else None
             )
@@ -498,6 +498,36 @@ def _bvf_get_bytes(path: str, token: str) -> tuple[bytes, str]:
         raise HTTPException(status_code=502, detail=(res.text or "")[:300] or f"БФВ грешка {res.status_code}")
     ctype = res.headers.get("content-type") or "application/octet-stream"
     return res.content, ctype
+
+
+def _extract_sek_license_player_id(row: dict) -> int | None:
+    """BVF player id в състава на лиценз (не id на реда player-license)."""
+    if not isinstance(row, dict):
+        return None
+    nested = row.get("player")
+    if isinstance(nested, dict):
+        for key in ("id", "playerId", "PlayerId"):
+            val = nested.get(key)
+            if val is None:
+                continue
+            try:
+                return int(val)
+            except (TypeError, ValueError):
+                continue
+    for key in ("playerId", "PlayerId", "player_id"):
+        val = row.get(key)
+        if val is None:
+            continue
+        try:
+            return int(val)
+        except (TypeError, ValueError):
+            continue
+    if not isinstance(nested, dict) and row.get("id") is not None:
+        try:
+            return int(row["id"])
+        except (TypeError, ValueError):
+            pass
+    return None
 
 
 def _bvf_get_soft(path: str, token: str) -> Any | None:
@@ -2563,9 +2593,7 @@ def _purge_sek_card_index_before_local_delete(token: str, bvf_card_index_id: int
     players = _bvf_get_soft(f"/api/card-indexes/{cid}/players", token) or []
     if isinstance(players, list):
         for row in players:
-            if not isinstance(row, dict):
-                continue
-            pid = row.get("id")
+            pid = _extract_sek_license_player_id(row) if isinstance(row, dict) else None
             if pid is None:
                 continue
             try:
@@ -3382,17 +3410,9 @@ def _sek_player_ids_on_card_index(token: str, card_index_id: int) -> set[int]:
     if not isinstance(raw, list):
         return ids
     for row in raw:
-        if not isinstance(row, dict):
-            continue
-        for key in ("playerId", "PlayerId", "id"):
-            val = row.get(key)
-            if val is None:
-                continue
-            try:
-                ids.add(int(val))
-                break
-            except (TypeError, ValueError):
-                continue
+        pid = _extract_sek_license_player_id(row) if isinstance(row, dict) else None
+        if pid is not None:
+            ids.add(int(pid))
     return ids
 
 
@@ -3468,10 +3488,36 @@ def _post_player_to_sek_card_index(
         return "error", _strip_sek_quotes(body2 or body)[:240] or f"HTTP {res2.status_code}"
 
 
+def _preflight_forms_for_sek_roster_adds(
+    db: Session,
+    local: BvfCardIndex,
+    club: Club,
+    token: str,
+    *,
+    on_sek: set[int],
+) -> None:
+    """Качва локална Форма 03 преди add към лиценза (СЕК често изисква документ в профила)."""
+    year = int(local.year or datetime.utcnow().year)
+    for mem in local.members or []:
+        athlete = mem.athlete
+        if not athlete or not athlete.bvf_player_id:
+            continue
+        if int(athlete.bvf_player_id) in on_sek:
+            continue
+        docs = athlete_docs_as_dicts(athlete)
+        if _sek_docs_have_form_03(docs, year):
+            continue
+        _push_one_athlete_carding_form_to_sek(
+            db, athlete=athlete, club=club, token=token, season_year=year
+        )
+    db.flush()
+
+
 def _sync_open_sek_license_roster(
     local: BvfCardIndex,
     *,
     db: Session,
+    club: Club,
     token: str,
     card_index_id: int,
 ) -> dict[str, Any]:
@@ -3480,8 +3526,15 @@ def _sync_open_sek_license_roster(
     reconciled = 0
     if not _card_index_locked_by_sek(local):
         reconciled = _reconcile_members_with_sek_roster(local, token=token, card_index_id=cid)
+    on_sek = _sek_player_ids_on_card_index(token, cid)
+    _preflight_forms_for_sek_roster_adds(db, local, club, token, on_sek=on_sek)
     summary = _sync_local_members_to_sek_card_index(
-        local, db=db, token=token, card_index_id=cid, only_pending=True
+        local,
+        db=db,
+        token=token,
+        card_index_id=cid,
+        only_pending=True,
+        known_on_sek=on_sek,
     )
     summary["reconciled_unsynced"] = reconciled
     return summary
@@ -3504,10 +3557,15 @@ def _sync_local_members_to_sek_card_index(
     token: str,
     card_index_id: int,
     only_pending: bool = False,
+    known_on_sek: set[int] | None = None,
 ) -> dict[str, Any]:
     year = int(local.year or datetime.utcnow().year)
     cid = int(card_index_id)
-    on_sek: set[int] | None = _sek_player_ids_on_card_index(token, cid) if only_pending else None
+    on_sek: set[int] | None = (
+        known_on_sek
+        if known_on_sek is not None
+        else (_sek_player_ids_on_card_index(token, cid) if only_pending else None)
+    )
     universal_ids = universal_athlete_ids_for_season(db, club_id=int(local.club_id), season_year=year)
     rows: list[dict[str, Any]] = []
     for mem in local.members or []:
@@ -3552,14 +3610,18 @@ def _sync_local_members_to_sek_card_index(
                 universal_ids=universal_ids,
             )
             if not ok_fit:
-                raise HTTPException(
-                    status_code=422,
-                    detail=(
-                        f"{athlete.athlete_name} не отговаря на лиценза "
-                        f"„{sek_license_category_label(int(local.age), int(local.sex or 0))}“: "
-                        f"{age_reason or 'грешна възрастова група'}"
-                    ),
+                rows.append(
+                    {
+                        **base,
+                        "status": "error",
+                        "detail": (
+                            f"Не отговаря на лиценза "
+                            f"„{sek_license_category_label(int(local.age), int(local.sex or 0))}“: "
+                            f"{age_reason or 'грешна възрастова група'}"
+                        ),
+                    }
                 )
+                continue
         try:
             st, detail = _post_player_to_sek_card_index(
                 token,
@@ -3574,8 +3636,15 @@ def _sync_local_members_to_sek_card_index(
         except Exception as exc:  # noqa: BLE001
             st, detail = "error", str(exc)[:240]
         if st in ("added", "already"):
-            mem.synced = True
-            mem.sek_bvf_card_index_id = cid
+            on_sek_after = _sek_player_ids_on_card_index(token, cid)
+            if int(eff_pid) in on_sek_after:
+                mem.synced = True
+                mem.sek_bvf_card_index_id = cid
+            else:
+                st = "error"
+                hint = " Провери Форма 03 / 03-A / 03-B в профила на състезателя в СЕК."
+                detail = f"{detail or 'СЕК не потвърди играча в състава на лиценза.'}{hint}"
+                mem.synced = False
         rows.append({**base, "status": st, "detail": detail})
     summary = _player_sync_summary(rows)
     summary["sek_roster_count"] = len(_sek_player_ids_on_card_index(token, cid))
@@ -3635,7 +3704,7 @@ def submit_local_card_index_to_federation(
                         status_code=409,
                         detail=(
                             "Лицензът в СЕК е заключен. Няма нови състезатели за допълнителен лиценз — "
-                            "добави състезател в състава и натисни отново „Запиши в СЕК“."
+                            "добави състезател в състава и натисни отново „Импортирай“."
                         ),
                     )
                 if not club.bvf_club_id:
@@ -3676,7 +3745,7 @@ def submit_local_card_index_to_federation(
         except HTTPException:
             pass
         player_sync = _sync_open_sek_license_roster(
-            local, db=db, token=token, card_index_id=cid
+            local, db=db, club=club, token=token, card_index_id=cid
         )
         db.commit()
         if sign_when_ready:
@@ -3818,7 +3887,7 @@ def submit_local_card_index_to_federation(
 
     try:
         player_sync = _sync_open_sek_license_roster(
-            local, db=db, token=token, card_index_id=cid
+            local, db=db, club=club, token=token, card_index_id=cid
         )
     except HTTPException:
         db.commit()
@@ -3893,7 +3962,7 @@ def _submit_after_roster_sync(
             msg += "…"
     elif not sign_when_ready and form_summary is None:
         msg += (
-            " За заключване: Форма 03 в СЕК (+), снимка и ЕГН за всички, после отново „Запиши в СЕК“."
+            " За заключване: Форма 03 в СЕК (+), снимка и ЕГН за всички, после отново „Импортирай“."
         )
     out: dict[str, Any] = {
         "ok": failed == 0,
@@ -3932,13 +4001,15 @@ def sync_local_roster_to_open_sek_license(
     if not local.bvf_card_index_id:
         raise HTTPException(
             status_code=422,
-            detail="Няма свързан лиценз в СЕК. Първо „Запиши в СЕК“ за свързване/създаване.",
+            detail="Няма свързан лиценз в СЕК. Първо „Импортирай“ за свързване/създаване.",
         )
     remote = _bvf_get_soft(f"/api/card-indexes/{int(local.bvf_card_index_id)}", token)
     if isinstance(remote, dict) and remote.get("isSigned") is True:
         raise HTTPException(status_code=409, detail="Лицензът в СЕК е подписан и е заключен.")
     cid = int(local.bvf_card_index_id)
-    player_sync = _sync_open_sek_license_roster(local, db=db, token=token, card_index_id=cid)
+    player_sync = _sync_open_sek_license_roster(
+        local, db=db, club=club, token=token, card_index_id=cid
+    )
     db.commit()
     return _submit_after_roster_sync(
         db, local, club, token, player_sync, sign_when_ready=False

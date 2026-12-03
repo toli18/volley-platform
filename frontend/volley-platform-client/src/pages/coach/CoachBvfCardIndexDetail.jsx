@@ -416,7 +416,7 @@ export default function CoachBvfCardIndexDetail() {
 
   const syncRosterToSek = async () => {
     if (!detail?.bvf_sek_license_id) {
-      toast.error("Няма свързан лиценз в СЕК. Първо „Запиши в СЕК“.");
+      toast.error("Няма свързан лиценз в СЕК. Първо „Импортирай“.");
       return;
     }
     try {
@@ -792,7 +792,7 @@ export default function CoachBvfCardIndexDetail() {
                     (detail.status === "ready_for_head"
                       ? "Има заявка от треньора."
                       : detail.status === "pending_bvf_sign" || detail.status === "synced"
-                        ? "Лицензът още не е заключен в СЕК — съставът може да се променя; натисни отново „Запиши в СЕК“ след промени."
+                        ? "Лицензът още не е заключен в СЕК — съставът може да се променя; натисни отново „Импортирай“ след промени."
                         : "Можеш да запишеш директно, ако съставът е готов (или да изчакаш заявка).")}
                 </p>
                 {(detail.sek_license_ids?.length || detail.bvf_sek_license_id) ? (
@@ -851,8 +851,8 @@ export default function CoachBvfCardIndexDetail() {
                   }
                 >
                   {sekSubmitBlocked
-                    ? `Запиши в СЕК (от ${cardingWindow.startLabel || "…"})`
-                    : "Запиши в СЕК / изпрати към БФВ"}
+                    ? `Импортирай (от ${cardingWindow.startLabel || "…"})`
+                    : "Импортирай"}
                 </Button>
                 {detail.status === "ready_for_head" ? (
                   <Button type="button" variant="secondary" disabled={busy} onClick={reopen}>
