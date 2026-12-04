@@ -16,6 +16,15 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api", tags=["Stripe"])
 
 
+@router.get("/stripe/webhook")
+async def stripe_webhook_probe():
+    """Browser GET returns 404-like confusion; Stripe only POSTs here."""
+    return {
+        "ok": True,
+        "message": "Webhook endpoint is active. Stripe sends POST requests with a signed body.",
+    }
+
+
 @router.post("/stripe/webhook")
 async def stripe_webhook(request: Request):
     if not stripe_configured():

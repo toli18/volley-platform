@@ -111,7 +111,7 @@ def _create_stripe_connect_account_id(*, country: str, email: str | None, metada
     """Stripe Connect: Accounts v2 (stripe>=17). Legacy v1 create is rejected on new platforms."""
     from stripe import StripeClient
 
-    # Express dashboard (Stripe docs): fees_collector and losses_collector must be "application".
+    # Express: platform pays Stripe fees (application); chargeback losses stay with Stripe (stripe).
     params: dict[str, object] = {
         "dashboard": "express",
         "identity": {"country": country.lower()},
@@ -119,7 +119,7 @@ def _create_stripe_connect_account_id(*, country: str, email: str | None, metada
             "currency": "eur",
             "responsibilities": {
                 "fees_collector": "application",
-                "losses_collector": "application",
+                "losses_collector": "stripe",
             },
         },
         "configuration": {
