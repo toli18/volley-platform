@@ -30,14 +30,14 @@ export default function StripeConnectCard({ toast }) {
     load();
   }, [load]);
 
-  const startOnboarding = async () => {
+  const startOnboarding = async (forceNew = false) => {
     try {
       setBusy(true);
       const res = await axiosInstance.post(API_PATHS.CLUB_STRIPE_CONNECT_ONBOARDING, null, {
         params: {
           return_path: "/coach/bvf-admin?tab=consent",
           refresh_path: "/coach/bvf-admin?tab=consent",
-          force_new: true,
+          force_new: forceNew,
         },
       });
       const url = res.data?.url;
@@ -106,7 +106,7 @@ export default function StripeConnectCard({ toast }) {
             )}
           </p>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }}>
-            <Button type="button" variant="primary" disabled={busy} onClick={startOnboarding}>
+            <Button type="button" variant="primary" disabled={busy} onClick={() => startOnboarding(false)}>
               {charges ? "Обнови данни в Stripe" : "Свържи банкова сметка"}
             </Button>
             {charges ? (
@@ -124,6 +124,30 @@ export default function StripeConnectCard({ toast }) {
               Обнови
             </Button>
           </div>
+          {status?.account_id ? (
+            <p className="uiMuted" style={{ marginTop: 10, fontSize: 13, lineHeight: 1.45 }}>
+              Завършете onboarding в един пас, без да натискате пак зеления бутон по средата.
+              Ако сте на телефон за поддръжка и цикълите, натиснете „Продължаване“ и не затваряйте таба.
+              {" "}
+              <button
+                type="button"
+                className="uiLinkButton"
+                style={{ fontSize: 13, padding: 0 }}
+                disabled={busy}
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      "Това изтрива връзката с текущия Stripe акаунт и създава нов. Ползвайте само ако onboarding е напълно блокиран.",
+                    )
+                  ) {
+                    startOnboarding(true);
+                  }
+                }}
+              >
+                Започни с нов Stripe акаунт
+              </button>
+            </p>
+          ) : null}
         </>
       )}
       {!configured ? (

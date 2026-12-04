@@ -102,6 +102,12 @@ def sync_club_stripe_status(club: Club, *, db: Session | None = None) -> dict[st
 
     charges = bool(_stripe_field(acct, "charges_enabled"))
     payouts = bool(_stripe_field(acct, "payouts_enabled"))
+    if not charges:
+        caps = _stripe_field(acct, "capabilities")
+        card_cap = _stripe_field(caps, "card_payments") if caps is not None else None
+        cap_status = (_stripe_field(card_cap, "status") or "").strip()
+        if cap_status == "active":
+            charges = True
     club.stripe_charges_enabled = charges
     club.stripe_payouts_enabled = payouts
     if charges and payouts and club.stripe_online_payments_enabled is False:
@@ -203,12 +209,19 @@ def _abs_portal_url(path: str) -> str:
 def create_account_onboarding_link(db: Session, club: Club, *, return_url: str, refresh_url: str) -> str:
     acct_id = ensure_connect_account(db, club)
     stripe = _stripe()
+    link_type = "account_onboarding"
+    try:
+        acct = stripe.Account.retrieve(acct_id)
+        if bool(_stripe_field(acct, "details_submitted")):
+            link_type = "account_update"
+    except Exception as exc:
+        logger.warning("Stripe account retrieve for link type club %s: %s", club.id, exc)
     try:
         link = stripe.AccountLink.create(
             account=acct_id,
             refresh_url=_abs_portal_url(refresh_url),
             return_url=_abs_portal_url(return_url),
-            type="account_onboarding",
+            type=link_type,
         )
     except Exception as exc:
         raise _http_exception_from_stripe(exc) from exc
