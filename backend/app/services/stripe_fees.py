@@ -108,15 +108,10 @@ def _stripe_connect_account_metadata(club: Club) -> dict[str, str]:
 
 
 def _create_stripe_connect_account_id(*, country: str, email: str | None, metadata: dict[str, str]) -> str:
-    """Stripe no longer accepts type=express; use Accounts v2 or controller-based v1."""
-    import json
+    """Stripe Connect: Accounts v2 (stripe>=17). Legacy v1 create is rejected on new platforms."""
+    from stripe import StripeClient
 
-    import httpx
-
-    api_key = settings.stripe_secret_key.strip()
-    last_exc: Exception | None = None
-
-    v2_body: dict[str, object] = {
+    params: dict[str, object] = {
         "dashboard": "express",
         "identity": {"country": country.lower()},
         "configuration": {
@@ -128,53 +123,20 @@ def _create_stripe_connect_account_id(*, country: str, email: str | None, metada
         "include": ["configuration.merchant", "identity", "requirements"],
     }
     if email:
-        v2_body["contact_email"] = email
+        params["contact_email"] = email
 
-    for stripe_version in ("2025-09-30.preview", "2025-03-31.basil"):
-        try:
-            resp = httpx.post(
-                "https://api.stripe.com/v2/core/accounts",
-                headers={
-                    "Authorization": f"Bearer {api_key}",
-                    "Content-Type": "application/json",
-                    "Stripe-Version": stripe_version,
-                },
-                content=json.dumps(v2_body),
-                timeout=45.0,
-            )
-            if resp.status_code < 400:
-                data = resp.json()
-                acct_id = (data.get("id") or "").strip()
-                if acct_id:
-                    return acct_id
-            last_exc = RuntimeError(resp.text[:500])
-        except Exception as exc:
-            last_exc = exc
-            logger.warning("Stripe v2 account create (%s): %s", stripe_version, exc)
-
-    stripe = _stripe()
-    params: dict[str, object] = {
-        "country": country,
-        "controller": {
-            "stripe_dashboard": {"type": "express"},
-            "fees": {"payer": "account"},
-            "losses": {"payments": "stripe"},
-        },
-        "capabilities": {
-            "card_payments": {"requested": True},
-            "transfers": {"requested": True},
-        },
-        "metadata": metadata,
-    }
-    if email:
-        params["email"] = email
+    client = StripeClient(settings.stripe_secret_key.strip())
     try:
-        acct = stripe.Account.create(**params)
-        return str(acct.id)
+        account = client.v2.core.accounts.create(params)
     except Exception as exc:
-        if last_exc:
-            logger.warning("Stripe controller account create failed after v2 attempts: %s", exc)
         raise _http_exception_from_stripe(exc) from exc
+
+    acct_id = (getattr(account, "id", None) or "").strip()
+    if not acct_id and isinstance(account, dict):
+        acct_id = (account.get("id") or "").strip()
+    if not acct_id:
+        raise HTTPException(status_code=502, detail="Stripe върна акаунт без id.")
+    return acct_id
 
 
 def ensure_connect_account(db: Session, club: Club) -> str:

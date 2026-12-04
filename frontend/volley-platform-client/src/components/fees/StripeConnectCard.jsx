@@ -33,6 +33,7 @@ export default function StripeConnectCard({ toast }) {
         params: {
           return_path: "/coach/bvf-admin?tab=consent",
           refresh_path: "/coach/bvf-admin?tab=consent",
+          force_new: true,
         },
       });
       const url = res.data?.url;

@@ -63,6 +63,7 @@ def stripe_connect_status(
 def stripe_connect_onboarding_link(
     return_path: str = Query("/coach/bvf-admin", description="SPA path after Stripe onboarding"),
     refresh_path: str = Query("/coach/bvf-admin", description="SPA path if link expires"),
+    force_new: bool = Query(False, description="Discard saved connect account and create a new one"),
     club_id: int | None = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(UserRole.club_head_coach, UserRole.platform_admin)),
@@ -71,6 +72,12 @@ def stripe_connect_onboarding_link(
     club = _club_for_user(db, current_user, club_id)
     if not stripe_configured():
         raise HTTPException(status_code=503, detail="STRIPE_SECRET_KEY не е зададен на сървъра.")
+    if force_new:
+        club.stripe_connect_account_id = None
+        club.stripe_charges_enabled = False
+        club.stripe_payouts_enabled = False
+        db.commit()
+        db.refresh(club)
 
     def _norm(path: str) -> str:
         p = (path or "").strip()
