@@ -35,6 +35,25 @@ def _stripe():
     return stripe
 
 
+def _http_exception_from_stripe(exc: Exception) -> HTTPException:
+    import stripe
+
+    if isinstance(exc, stripe.error.StripeError):
+        msg = (getattr(exc, "user_message", None) or str(exc) or "").strip()
+        logger.warning("Stripe API error: %s", msg)
+        hint = (
+            " Проверете в Stripe Dashboard дали Connect е активиран "
+            "(платформата трябва да е настроена, не само API ключ)."
+        )
+        if "connect" in msg.lower() or "signed up" in msg.lower():
+            detail = f"Stripe: {msg}.{hint}"
+        else:
+            detail = f"Stripe: {msg}" if msg else "Stripe отхвърли заявката."
+        return HTTPException(status_code=502, detail=detail)
+    logger.exception("Unexpected error in Stripe fees")
+    return HTTPException(status_code=500, detail="Вътрешна грешка при връзка със Stripe.")
+
+
 def club_stripe_ready(club: Club | None) -> bool:
     if club is None or not stripe_configured():
         return False
@@ -92,19 +111,30 @@ def ensure_connect_account(db: Session, club: Club) -> str:
     stripe = _stripe()
     country = (settings.stripe_connect_country or "BG").strip().upper() or "BG"
     email = (club.contact_email or "").strip() or None
-    acct = stripe.Account.create(
-        type="express",
-        country=country,
-        email=email,
-        capabilities={
-            "card_payments": {"requested": True},
-            "transfers": {"requested": True},
-        },
-        metadata={"club_id": str(club.id), "club_name": (club.name or "")[:200]},
-    )
+    try:
+        acct = stripe.Account.create(
+            type="express",
+            country=country,
+            email=email,
+            capabilities={
+                "card_payments": {"requested": True},
+                "transfers": {"requested": True},
+            },
+            metadata={"club_id": str(club.id), "club_name": (club.name or "")[:200]},
+        )
+    except Exception as exc:
+        raise _http_exception_from_stripe(exc) from exc
     club.stripe_connect_account_id = acct.id
-    db.commit()
-    db.refresh(club)
+    try:
+        db.commit()
+        db.refresh(club)
+    except Exception as exc:
+        db.rollback()
+        logger.exception("DB error saving stripe_connect_account_id for club %s", club.id)
+        raise HTTPException(
+            status_code=500,
+            detail="Базата данни не е обновена (липсва ли миграцията за Stripe?).",
+        ) from exc
     return acct.id
 
 
@@ -120,12 +150,15 @@ def _abs_portal_url(path: str) -> str:
 def create_account_onboarding_link(db: Session, club: Club, *, return_url: str, refresh_url: str) -> str:
     acct_id = ensure_connect_account(db, club)
     stripe = _stripe()
-    link = stripe.AccountLink.create(
-        account=acct_id,
-        refresh_url=_abs_portal_url(refresh_url),
-        return_url=_abs_portal_url(return_url),
-        type="account_onboarding",
-    )
+    try:
+        link = stripe.AccountLink.create(
+            account=acct_id,
+            refresh_url=_abs_portal_url(refresh_url),
+            return_url=_abs_portal_url(return_url),
+            type="account_onboarding",
+        )
+    except Exception as exc:
+        raise _http_exception_from_stripe(exc) from exc
     return str(link.url)
 
 

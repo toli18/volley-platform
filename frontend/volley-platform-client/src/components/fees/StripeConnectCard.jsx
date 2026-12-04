@@ -30,7 +30,10 @@ export default function StripeConnectCard({ toast }) {
     try {
       setBusy(true);
       const res = await axiosInstance.post(API_PATHS.CLUB_STRIPE_CONNECT_ONBOARDING, null, {
-        params: { return_path: "/coach/bvf-admin", refresh_path: "/coach/bvf-admin" },
+        params: {
+          return_path: "/coach/bvf-admin?tab=consent",
+          refresh_path: "/coach/bvf-admin?tab=consent",
+        },
       });
       const url = res.data?.url;
       if (url) window.location.href = url;
