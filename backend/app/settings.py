@@ -88,8 +88,18 @@ class Settings(BaseSettings):
         env="CORS_EXTRA_ORIGINS",
         description="Comma-separated extra origins for browser calls (public schedule embed).",
     )
-    stripe_secret_key: Optional[str] = Field(default=None, env="STRIPE_SECRET_KEY")
-    stripe_webhook_secret: Optional[str] = Field(default=None, env="STRIPE_WEBHOOK_SECRET")
+    stripe_secret_key: Optional[str] = Field(
+        default=None,
+        validation_alias=AliasChoices(
+            "STRIPE_SECRET_KEY",
+            "STRIPE_API_KEY",
+            "STRIPE_SK",
+        ),
+    )
+    stripe_webhook_secret: Optional[str] = Field(
+        default=None,
+        validation_alias=AliasChoices("STRIPE_WEBHOOK_SECRET", "STRIPE_WH_SECRET"),
+    )
     stripe_connect_country: str = Field(default="BG", env="STRIPE_CONNECT_COUNTRY")
 
     api_public_url: Optional[str] = Field(
@@ -130,6 +140,12 @@ class Settings(BaseSettings):
             url = "postgresql+psycopg://" + url[len("postgres://") :]
 
         self.database_url = url
+
+        if self.stripe_secret_key is not None:
+            self.stripe_secret_key = self.stripe_secret_key.strip() or None
+        if self.stripe_webhook_secret is not None:
+            self.stripe_webhook_secret = self.stripe_webhook_secret.strip() or None
+
         return self
 
 

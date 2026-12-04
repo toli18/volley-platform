@@ -9,13 +9,17 @@ export default function StripeConnectCard({ toast }) {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState(null);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   const load = useCallback(async () => {
     try {
       setLoading(true);
+      setLoadFailed(false);
       const res = await axiosInstance.get(API_PATHS.CLUB_STRIPE_CONNECT_STATUS);
       setStatus(res.data || {});
     } catch (err) {
+      setLoadFailed(true);
+      setStatus(null);
       toast?.error(normalizeError(err, "Неуспешно зареждане на Stripe статус."));
     } finally {
       setLoading(false);
@@ -76,9 +80,15 @@ export default function StripeConnectCard({ toast }) {
       title="Онлайн такси (Stripe)"
       subtitle="Плащания с карта в EUR към банковата сметка на клуба. Volley Coach: 0% такса."
     >
-      {!configured ? (
+      {loadFailed ? (
         <p className="uiMuted" style={{ marginTop: 0 }}>
-          Платформата още не е свързана със Stripe (липсва STRIPE_SECRET_KEY на сървъра).
+          Неуспешно зареждане на Stripe статус. Натиснете „Обнови“ или проверете Railway deploy.
+        </p>
+      ) : !configured ? (
+        <p className="uiMuted" style={{ marginTop: 0 }}>
+          Липсва секретен ключ на сървъра. В Railway → Variables добавете{" "}
+          <strong>STRIPE_SECRET_KEY</strong> (от Stripe → Developers → API keys → Secret key,
+          sandbox <em>volley-platform</em>, започва с <code>sk_test_</code>), после redeploy.
         </p>
       ) : (
         <>
@@ -116,6 +126,13 @@ export default function StripeConnectCard({ toast }) {
           </div>
         </>
       )}
+      {!configured ? (
+        <div style={{ marginTop: 12 }}>
+          <Button type="button" variant="ghost" disabled={busy} onClick={load}>
+            Обнови
+          </Button>
+        </div>
+      ) : null}
     </Card>
   );
 }

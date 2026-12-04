@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -17,6 +18,8 @@ from app.services.stripe_fees import (
     stripe_configured,
     sync_club_stripe_status,
 )
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/club-head", tags=["Club Head — Stripe"])
 
@@ -44,19 +47,25 @@ def stripe_connect_status(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(UserRole.club_head_coach, UserRole.platform_admin)),
 ):
-    _ensure_head_with_club(current_user)
-    club = _club_for_user(db, current_user, club_id)
-    if not stripe_configured():
-        return StripeConnectStatusOut(configured=False)
-    synced = sync_club_stripe_status(club, db=db)
-    return StripeConnectStatusOut(
-        configured=True,
-        account_id=synced.get("account_id"),
-        charges_enabled=bool(synced.get("charges_enabled")),
-        payouts_enabled=bool(synced.get("payouts_enabled")),
-        online_payments_enabled=bool(synced.get("online_payments_enabled")),
-        details_submitted=bool(synced.get("details_submitted")),
-    )
+    try:
+        _ensure_head_with_club(current_user)
+        club = _club_for_user(db, current_user, club_id)
+        if not stripe_configured():
+            return StripeConnectStatusOut(configured=False)
+        synced = sync_club_stripe_status(club, db=db)
+        return StripeConnectStatusOut(
+            configured=True,
+            account_id=synced.get("account_id"),
+            charges_enabled=bool(synced.get("charges_enabled")),
+            payouts_enabled=bool(synced.get("payouts_enabled")),
+            online_payments_enabled=bool(synced.get("online_payments_enabled")),
+            details_submitted=bool(synced.get("details_submitted")),
+        )
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.exception("stripe_connect_status failed for user %s", getattr(current_user, "id", None))
+        raise HTTPException(status_code=500, detail=f"Неуспешен Stripe статус: {exc}") from exc
 
 
 @router.post("/stripe-connect/onboarding-link", response_model=StripeOnboardingLinkOut)
