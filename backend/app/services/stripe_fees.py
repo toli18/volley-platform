@@ -115,7 +115,7 @@ def sync_club_stripe_status(club: Club, *, db: Session | None = None) -> dict[st
         "charges_enabled": charges,
         "payouts_enabled": payouts,
         "online_payments_enabled": bool(club.stripe_online_payments_enabled),
-        "details_submitted": bool(acct.get("details_submitted")),
+        "details_submitted": bool(_stripe_field(acct, "details_submitted")),
     }
 
 
