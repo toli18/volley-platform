@@ -22,6 +22,22 @@ logger = logging.getLogger(__name__)
 MONTH_RE = re.compile(r"^\d{4}-\d{2}$")
 
 
+def _stripe_field(obj: Any, key: str, default: Any = None) -> Any:
+    """Read a field from a Stripe SDK object or plain dict (stripe>=17 drops dict .get())."""
+    if obj is None:
+        return default
+    if isinstance(obj, dict):
+        return obj.get(key, default)
+    if hasattr(obj, key):
+        val = getattr(obj, key)
+        if val is not None:
+            return val
+    try:
+        return obj[key]
+    except (KeyError, TypeError):
+        return default
+
+
 def stripe_configured() -> bool:
     return bool((settings.stripe_secret_key or "").strip())
 
@@ -84,8 +100,8 @@ def sync_club_stripe_status(club: Club, *, db: Session | None = None) -> dict[st
         logger.warning("Stripe account retrieve for club %s: %s", club.id, exc)
         return out
 
-    charges = bool(acct.get("charges_enabled"))
-    payouts = bool(acct.get("payouts_enabled"))
+    charges = bool(_stripe_field(acct, "charges_enabled"))
+    payouts = bool(_stripe_field(acct, "payouts_enabled"))
     club.stripe_charges_enabled = charges
     club.stripe_payouts_enabled = payouts
     if charges and payouts and club.stripe_online_payments_enabled is False:
