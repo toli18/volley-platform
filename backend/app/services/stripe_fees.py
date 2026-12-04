@@ -103,28 +103,95 @@ def sync_club_stripe_status(club: Club, *, db: Session | None = None) -> dict[st
     }
 
 
+def _stripe_connect_account_metadata(club: Club) -> dict[str, str]:
+    return {"club_id": str(club.id), "club_name": (club.name or "")[:200]}
+
+
+def _create_stripe_connect_account_id(*, country: str, email: str | None, metadata: dict[str, str]) -> str:
+    """Stripe no longer accepts type=express; use Accounts v2 or controller-based v1."""
+    import json
+
+    import httpx
+
+    api_key = settings.stripe_secret_key.strip()
+    last_exc: Exception | None = None
+
+    v2_body: dict[str, object] = {
+        "dashboard": "express",
+        "identity": {"country": country.lower()},
+        "configuration": {
+            "merchant": {
+                "capabilities": {"card_payments": {"requested": True}},
+            },
+        },
+        "metadata": metadata,
+        "include": ["configuration.merchant", "identity", "requirements"],
+    }
+    if email:
+        v2_body["contact_email"] = email
+
+    for stripe_version in ("2025-09-30.preview", "2025-03-31.basil"):
+        try:
+            resp = httpx.post(
+                "https://api.stripe.com/v2/core/accounts",
+                headers={
+                    "Authorization": f"Bearer {api_key}",
+                    "Content-Type": "application/json",
+                    "Stripe-Version": stripe_version,
+                },
+                content=json.dumps(v2_body),
+                timeout=45.0,
+            )
+            if resp.status_code < 400:
+                data = resp.json()
+                acct_id = (data.get("id") or "").strip()
+                if acct_id:
+                    return acct_id
+            last_exc = RuntimeError(resp.text[:500])
+        except Exception as exc:
+            last_exc = exc
+            logger.warning("Stripe v2 account create (%s): %s", stripe_version, exc)
+
+    stripe = _stripe()
+    params: dict[str, object] = {
+        "country": country,
+        "controller": {
+            "stripe_dashboard": {"type": "express"},
+            "fees": {"payer": "account"},
+            "losses": {"payments": "stripe"},
+        },
+        "capabilities": {
+            "card_payments": {"requested": True},
+            "transfers": {"requested": True},
+        },
+        "metadata": metadata,
+    }
+    if email:
+        params["email"] = email
+    try:
+        acct = stripe.Account.create(**params)
+        return str(acct.id)
+    except Exception as exc:
+        if last_exc:
+            logger.warning("Stripe controller account create failed after v2 attempts: %s", exc)
+        raise _http_exception_from_stripe(exc) from exc
+
+
 def ensure_connect_account(db: Session, club: Club) -> str:
     existing = (club.stripe_connect_account_id or "").strip()
     if existing:
         return existing
 
-    stripe = _stripe()
     country = (settings.stripe_connect_country or "BG").strip().upper() or "BG"
     email = (club.contact_email or "").strip() or None
+    metadata = _stripe_connect_account_metadata(club)
     try:
-        acct = stripe.Account.create(
-            type="express",
-            country=country,
-            email=email,
-            capabilities={
-                "card_payments": {"requested": True},
-                "transfers": {"requested": True},
-            },
-            metadata={"club_id": str(club.id), "club_name": (club.name or "")[:200]},
-        )
+        acct_id = _create_stripe_connect_account_id(country=country, email=email, metadata=metadata)
+    except HTTPException:
+        raise
     except Exception as exc:
         raise _http_exception_from_stripe(exc) from exc
-    club.stripe_connect_account_id = acct.id
+    club.stripe_connect_account_id = acct_id
     try:
         db.commit()
         db.refresh(club)
@@ -135,7 +202,7 @@ def ensure_connect_account(db: Session, club: Club) -> str:
             status_code=500,
             detail="Базата данни не е обновена (липсва ли миграцията за Stripe?).",
         ) from exc
-    return acct.id
+    return acct_id
 
 
 def _abs_portal_url(path: str) -> str:
