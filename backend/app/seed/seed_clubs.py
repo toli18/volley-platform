@@ -1,9 +1,12 @@
 from sqlalchemy.orm import Session
 from app.models import Club
 import csv
+import re
+import unicodedata
 from pathlib import Path
 
 CSV_PATH = Path(__file__).parent / "clubs.csv"
+_SLUG_RE = re.compile(r"[^a-z0-9]+")
 
 # Logo URLs that are placeholders / external links we want to replace with the
 # real club logos stored under /static/club-logos.
@@ -106,4 +109,40 @@ def sync_club_contacts(db: Session) -> int:
     if updated:
         db.commit()
         print(f"✅ Synced contacts for {updated} clubs")
+    return updated
+
+
+def _slugify_club_name(text: str, *, fallback: str = "club") -> str:
+    raw = unicodedata.normalize("NFKD", (text or "").strip())
+    ascii_only = "".join(ch for ch in raw if not unicodedata.combining(ch))
+    slug = _SLUG_RE.sub("-", ascii_only.lower()).strip("-")
+    return (slug or fallback)[:80]
+
+
+def ensure_club_public_slugs(db: Session) -> int:
+    """Гарантира уникален public_slug за активните клубове (за directory на /login)."""
+    used = {
+        str(s).strip().lower()
+        for (s,) in db.query(Club.public_slug).filter(Club.public_slug.isnot(None)).all()
+        if s
+    }
+    updated = 0
+    clubs = db.query(Club).filter(Club.is_active.is_(True)).order_by(Club.id.asc()).all()
+    for club in clubs:
+        current = (club.public_slug or "").strip().lower()
+        if current:
+            continue
+        base = _slugify_club_name(club.name, fallback=f"club-{club.id}")
+        slug = base
+        n = 2
+        while slug in used:
+            suffix = f"-{n}"
+            slug = f"{base[: max(1, 80 - len(suffix))]}{suffix}"
+            n += 1
+        club.public_slug = slug
+        used.add(slug)
+        updated += 1
+    if updated:
+        db.commit()
+        print(f"✅ Ensured public_slug for {updated} clubs")
     return updated

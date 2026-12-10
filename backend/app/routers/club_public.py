@@ -29,6 +29,7 @@ from app.models import (
 from app.competition_kinds import competition_kind_label
 from app.services.athlete_identity import compose_athlete_name
 from app.services.club_profile_sync import load_club_halls, match_club_hall, serialize_hall
+from app.services.public_club_ris import build_club_season_overview
 from app.services.schedule_competitions import load_competition_occurrences
 
 router = APIRouter(prefix="/api", tags=["Club Public & Enrollment"])
@@ -62,6 +63,7 @@ def _is_head(user: User) -> bool:
 
 
 def _public_club_or_404(db: Session, slug: str) -> Club:
+    """Публичен профил по slug: активен клуб с public_slug (directory на /login)."""
     key = (slug or "").strip().lower()
     if not key:
         raise HTTPException(status_code=404, detail="Страницата не е намерена")
@@ -69,13 +71,12 @@ def _public_club_or_404(db: Session, slug: str) -> Club:
         db.query(Club)
         .filter(
             Club.public_slug == key,
-            Club.public_page_enabled.is_(True),
             Club.is_active.is_(True),
         )
         .first()
     )
     if not club:
-        raise HTTPException(status_code=404, detail="Публичната страница не е активна")
+        raise HTTPException(status_code=404, detail="Публичната страница не е намерена")
     return club
 
 
@@ -426,7 +427,19 @@ def _build_public_page(db: Session, club: Club) -> dict[str, Any]:
         )
 
     fb = (getattr(club, "facebook_page_url", None) or "").strip() or None
+    website = (club.website_url or "").strip() or None
+    if website and not website.startswith(("http://", "https://")):
+        website = f"https://{website}"
     halls = load_club_halls(db, club.id, active_only=True)
+    hall_rows = [serialize_hall(h) for h in halls]
+    primary_hall = next((h for h in hall_rows if (h.get("address") or "").strip()), None)
+    hall_address = (
+        ((primary_hall or {}).get("address") or "").strip()
+        or (club.address or "").strip()
+        or None
+    )
+    hall_name = ((primary_hall or {}).get("name") or "").strip() or None
+    season = build_club_season_overview(club)
 
     return {
         "slug": club.public_slug,
@@ -435,17 +448,21 @@ def _build_public_page(db: Session, club: Club) -> dict[str, Any]:
         "tagline": club.public_tagline,
         "about": club.public_about,
         "city": club.city,
+        "region": club.bvf_region,
         "address": club.address,
+        "hall_name": hall_name,
+        "hall_address": hall_address,
         "contact_email": club.contact_email,
         "contact_phone": club.contact_phone,
         "contact_name": _contact_name_for_club(club, coaches),
-        "website_url": club.website_url,
+        "website_url": website,
         "facebook_page_url": fb,
         "logo_url": _logo_url(club),
         "bvf_region": club.bvf_region,
+        "bvf_club_id": int(club.bvf_club_id) if club.bvf_club_id else None,
         "bulstat": club.bulstat,
         "license_number": club.license_number,
-        "halls": [serialize_hall(h) for h in halls],
+        "halls": hall_rows,
         "teams": [
             {
                 "id": int(t.id),
@@ -480,6 +497,7 @@ def _build_public_page(db: Session, club: Club) -> dict[str, Any]:
             for c in comps
         ],
         "enrollment_open": bool(enroll_teams),
+        "season": season,
     }
 
 

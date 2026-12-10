@@ -50,6 +50,12 @@
   color: #fff;
 }
 
+.publicClub__navHome {
+  margin-left: auto;
+  color: var(--pc-muted) !important;
+  font-weight: 600 !important;
+}
+
 .publicClub__first {
   scroll-margin-top: 72px;
   margin-bottom: 36px;
@@ -60,7 +66,7 @@
   grid-template-columns: auto 1fr;
   gap: 14px;
   align-items: center;
-  margin-bottom: 18px;
+  margin-bottom: 14px;
 }
 
 .publicClub__heroText {
@@ -69,12 +75,13 @@
 
 .publicClub__logo,
 .publicClub__logoFallback {
-  width: 72px;
-  height: 72px;
-  border-radius: 14px;
+  width: 84px;
+  height: 84px;
+  border-radius: 16px;
   object-fit: contain;
   flex-shrink: 0;
   background: #fff;
+  border: 1px solid var(--pc-line);
 }
 
 .publicClub__logoFallback {
@@ -82,8 +89,10 @@
   place-items: center;
   background: var(--pc-accent);
   color: #fff;
-  font-size: 24px;
+  font-size: 22px;
   font-weight: 800;
+  letter-spacing: 0.02em;
+  border-color: transparent;
 }
 
 .publicClub__hero h1 {
@@ -93,11 +102,163 @@
   line-height: 1.2;
 }
 
+.publicClub__fullName {
+  margin: 0 0 4px;
+  color: var(--pc-muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
 .publicClub__tagline {
-  margin: 0;
+  margin: 0 0 4px;
   color: var(--pc-muted);
   font-size: clamp(0.85rem, 3.2vw, 1rem);
   line-height: 1.35;
+}
+
+.publicClub__metaLine {
+  margin: 0;
+  color: var(--pc-ink);
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.publicClub__contactBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  align-items: flex-start;
+  padding: 12px 14px;
+  margin-bottom: 28px;
+  border: 1px solid var(--pc-line);
+  border-radius: 14px;
+  background: var(--pc-soft);
+}
+
+.publicClub__contactItem {
+  display: grid;
+  gap: 2px;
+  min-width: min(100%, 160px);
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.publicClub__contactItem a {
+  color: var(--pc-accent);
+  text-decoration: none;
+  font-weight: 650;
+}
+
+.publicClub__contactItem a:hover {
+  text-decoration: underline;
+}
+
+.publicClub__contactLabel {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--pc-muted);
+}
+
+.publicClub__contactActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+  align-items: center;
+}
+
+.publicClub__extBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 12px;
+  border-radius: 999px;
+  border: 1px solid #99f6e4;
+  background: #fff;
+  color: var(--pc-accent);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.publicClub__extBtn:hover {
+  background: var(--pc-accent-soft);
+}
+
+.publicClub__season {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--pc-line);
+}
+
+.publicClub__champGrid {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  margin-bottom: 16px;
+}
+
+.publicClub__champCard {
+  border: 1px solid var(--pc-line);
+  border-radius: 14px;
+  padding: 12px 14px;
+  background: #fff;
+  display: grid;
+  gap: 4px;
+}
+
+.publicClub__champEntries {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.publicClub__matchGrid {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+}
+
+.publicClub__matchBlock h3 {
+  margin: 0 0 8px;
+  font-size: 1rem;
+}
+
+.publicClub__matchList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.publicClub__matchList li {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  justify-content: space-between;
+  border: 1px solid var(--pc-line);
+  border-radius: 12px;
+  padding: 10px 12px;
+  background: #fff;
+}
+
+.publicClub__matchMain {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.publicClub__matchScore {
+  flex-shrink: 0;
+  font-weight: 800;
+  font-size: 14px;
+  color: var(--pc-accent);
 }
 
 .publicClub__section {
@@ -436,13 +597,13 @@
 
   .publicClub__logo,
   .publicClub__logoFallback {
-    width: 56px;
-    height: 56px;
+    width: 64px;
+    height: 64px;
     border-radius: 12px;
   }
 
   .publicClub__logoFallback {
-    font-size: 20px;
+    font-size: 18px;
   }
 
   .publicClub__hero h1 {
@@ -451,6 +612,11 @@
 
   .publicClub__tagline {
     font-size: 0.82rem;
+  }
+
+  .publicClub__contactActions {
+    margin-left: 0;
+    width: 100%;
   }
 
   .publicClub__formRow {

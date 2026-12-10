@@ -92,6 +92,13 @@ def _json_safe(value: Any) -> Any:
 
 
 def _build_landing_overview(db: Session) -> dict[str, Any]:
+    try:
+        from app.seed.seed_clubs import ensure_club_public_slugs
+
+        ensure_club_public_slugs(db)
+    except Exception:
+        db.rollback()
+
     active_clubs = (
         db.query(func.count(Club.id)).filter(Club.is_active.is_(True)).scalar() or 0
     )
@@ -128,8 +135,9 @@ def _build_landing_overview(db: Session) -> dict[str, Any]:
     clubs_raw = []
     for c in all_clubs:
         slug = (c.public_slug or "").strip() or None
-        page_on = bool(c.public_page_enabled) and bool(slug)
-        enrollment_open = page_on and int(c.id) in enroll_club_ids
+        logo = (c.logo_url or "").strip() or None
+        has_logo = bool(logo)
+        enrollment_open = bool(slug) and int(c.id) in enroll_club_ids
         clubs_raw.append(
             {
                 "id": c.id,
@@ -138,16 +146,21 @@ def _build_landing_overview(db: Session) -> dict[str, Any]:
                 "address": c.address,
                 "bvf_region": c.bvf_region,
                 "contact_phone": c.contact_phone,
-                "public_slug": slug if page_on else None,
-                "logo_url": c.logo_url,
-                "public_page_enabled": page_on,
+                "public_slug": slug,
+                "logo_url": logo,
+                "has_logo": has_logo,
+                "public_page_enabled": bool(c.public_page_enabled) and bool(slug),
                 "enrollment_open": enrollment_open,
             }
         )
-    # Отворените за записване първи, после по име
+    # 1) отворено записване, 2) с лого, 3) име
     clubs = sorted(
         clubs_raw,
-        key=lambda row: (0 if row["enrollment_open"] else 1, (row["name"] or "").lower()),
+        key=lambda row: (
+            0 if row["enrollment_open"] else 1,
+            0 if row["has_logo"] else 1,
+            (row["name"] or "").lower(),
+        ),
     )
 
     articles = (

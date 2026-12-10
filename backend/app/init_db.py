@@ -6,7 +6,12 @@ from sqlalchemy.exc import ProgrammingError
 from .database import engine, SessionLocal, Base
 from .settings import settings
 from .models import User, UserRole, Club, Drill, MethodArticle
-from .seed.seed_clubs import seed_clubs, sync_club_logos, sync_club_contacts
+from .seed.seed_clubs import (
+    ensure_club_public_slugs,
+    seed_clubs,
+    sync_club_contacts,
+    sync_club_logos,
+)
 from .seed.seed_drills import seed_drills
 from .seed.seed_national_method import seed_national_method
 from pathlib import Path
@@ -1368,6 +1373,12 @@ def _init_db_impl() -> None:
         except Exception as exc:  # noqa: BLE001
             db.rollback()
             print(f"⚠️ Club contacts sync skipped: {exc}")
+
+        try:
+            ensure_club_public_slugs(db)
+        except Exception as exc:  # noqa: BLE001
+            db.rollback()
+            print(f"⚠️ Club public slug sync skipped: {exc}")
 
         # Drills: идемпотентна синхронизация от CSV (добавя липсващите,
         # опреснява таговете на seed упражненията, не пипа потребителските)

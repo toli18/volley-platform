@@ -35,6 +35,8 @@ export default function Login() {
   const [pilotOpen, setPilotOpen] = useState(false);
   const [clubQuery, setClubQuery] = useState("");
   const [clubRegion, setClubRegion] = useState("");
+  const [clubsExpanded, setClubsExpanded] = useState(false);
+  const CLUBS_PAGE_SIZE = 12;
 
   useEffect(() => {
     let cancelled = false;
@@ -80,6 +82,13 @@ export default function Login() {
       return hay.includes(q);
     });
   }, [clubs, clubQuery, clubRegion]);
+
+  const visibleClubs = useMemo(() => {
+    if (clubsExpanded || filteredClubs.length <= CLUBS_PAGE_SIZE) return filteredClubs;
+    return filteredClubs.slice(0, CLUBS_PAGE_SIZE);
+  }, [filteredClubs, clubsExpanded]);
+
+  const hiddenClubsCount = Math.max(0, filteredClubs.length - visibleClubs.length);
 
   return (
     <div className="landingPage">
@@ -167,10 +176,10 @@ export default function Login() {
 
         <section className="landingSection" id="clubs">
           <div className="landingSectionHead">
-            <h2 className="landingSectionTitle">Клубове в платформата</h2>
+            <h2 className="landingSectionTitle">Клубове в страната</h2>
             <p className="landingSectionSub">
-              Всички клубове в системата. Кликни върху клуб с отворено записване, за да заявиш пробна
-              тренировка.
+              Открийте волейболен клуб по град или регион, разгледайте класиранията му за сезона и
+              запишете дете на тренировка.
             </p>
           </div>
           <div className="landingClubsToolbar">
@@ -179,13 +188,19 @@ export default function Login() {
               type="search"
               placeholder="Търсене по клуб, град, адрес или телефон"
               value={clubQuery}
-              onChange={(e) => setClubQuery(e.target.value)}
+              onChange={(e) => {
+                setClubQuery(e.target.value);
+                setClubsExpanded(false);
+              }}
               aria-label="Търсене на клуб"
             />
             <select
               className="uiInput"
               value={clubRegion}
-              onChange={(e) => setClubRegion(e.target.value)}
+              onChange={(e) => {
+                setClubRegion(e.target.value);
+                setClubsExpanded(false);
+              }}
               aria-label="Филтър по регион"
             >
               <option value="">Всички региони</option>
@@ -199,70 +214,71 @@ export default function Login() {
           {filteredClubs.length === 0 ? (
             <p className="landingMuted">Няма клубове за избрания филтър.</p>
           ) : (
-            <div className="landingClubsGrid">
-              {filteredClubs.map((c) => {
-                const phone = (c.contact_phone || "").trim();
-                const address = (c.address || "").trim();
-                const place = [c.city, c.bvf_region].filter(Boolean).join(" · ");
-                const logoSrc = resolveStaticUrl(c.logo_url);
-                const canEnroll = Boolean(c.enrollment_open && c.public_slug);
-                const body = (
-                  <>
-                    {logoSrc ? (
-                      <img
-                        src={logoSrc}
-                        alt=""
-                        className="landingClubLogo"
-                        loading="lazy"
-                        onError={(e) => {
-                          e.currentTarget.style.display = "none";
-                        }}
-                      />
-                    ) : (
-                      <div className="landingClubLogoFallback" aria-hidden>
-                        {(c.name || "?").slice(0, 1).toUpperCase()}
-                      </div>
-                    )}
-                    <div className="landingClubName">{c.name}</div>
-                    {place ? <div className="landingClubMeta">{place}</div> : null}
-                    {address ? <div className="landingClubAddress">{address}</div> : null}
-                    {!place && !address ? <div className="landingClubMeta">България</div> : null}
-                    {phone ? (
-                      canEnroll ? (
-                        <span className="landingClubPhone">{phone}</span>
-                      ) : (
-                        <a className="landingClubPhone" href={`tel:${phone.replace(/\s+/g, "")}`}>
-                          {phone}
-                        </a>
-                      )
-                    ) : (
-                      <span className="landingClubPhone landingClubPhone--empty">Няма телефон</span>
-                    )}
-                    {canEnroll ? (
-                      <div className="landingClubCta">Запиши пробна тренировка</div>
-                    ) : (
-                      <div className="landingClubCta landingClubCta--muted">Записването не е активирано</div>
-                    )}
-                  </>
-                );
-                if (canEnroll) {
+            <>
+              <div className="landingClubsGrid">
+                {visibleClubs.map((c) => {
+                  const phone = (c.contact_phone || "").trim();
+                  const address = (c.address || "").trim();
+                  const place = [c.city, c.bvf_region].filter(Boolean).join(" · ");
+                  const logoSrc = resolveStaticUrl(c.logo_url);
+                  const slug = (c.public_slug || "").trim();
+                  const canEnroll = Boolean(c.enrollment_open && slug);
+                  const to = slug ? (canEnroll ? `/c/${slug}#enroll` : `/c/${slug}`) : "#clubs";
                   return (
                     <Link
                       key={c.id}
-                      className="landingClubCard landingClubCard--enroll"
-                      to={`/c/${c.public_slug}#enroll`}
+                      className={`landingClubCard${canEnroll ? " landingClubCard--enroll" : ""}`}
+                      to={to}
                     >
-                      {body}
+                      {canEnroll ? (
+                        <span className="landingClubBadge">Отворено записване</span>
+                      ) : null}
+                      {logoSrc ? (
+                        <img
+                          src={logoSrc}
+                          alt=""
+                          className="landingClubLogo"
+                          loading="lazy"
+                          onError={(e) => {
+                            e.currentTarget.style.display = "none";
+                          }}
+                        />
+                      ) : (
+                        <div className="landingClubLogoFallback" aria-hidden>
+                          {(c.name || "?").slice(0, 1).toUpperCase()}
+                        </div>
+                      )}
+                      <div className="landingClubName">{c.name}</div>
+                      {place ? <div className="landingClubMeta">{place}</div> : null}
+                      {address ? <div className="landingClubAddress">{address}</div> : null}
+                      {!place && !address ? <div className="landingClubMeta">България</div> : null}
+                      {phone ? (
+                        <span className="landingClubPhone">{phone}</span>
+                      ) : (
+                        <span className="landingClubPhone landingClubPhone--empty">Няма телефон</span>
+                      )}
+                      <div className={`landingClubCta${canEnroll ? "" : " landingClubCta--link"}`}>
+                        {canEnroll ? "Запиши пробна тренировка" : "Класирания и профил →"}
+                      </div>
                     </Link>
                   );
-                }
-                return (
-                  <div key={c.id} className="landingClubCard landingClubCard--static">
-                    {body}
-                  </div>
-                );
-              })}
-            </div>
+                })}
+              </div>
+              {hiddenClubsCount > 0 ? (
+                <div className="landingClubsMore">
+                  <Button type="button" variant="secondary" onClick={() => setClubsExpanded(true)}>
+                    Покажи още клубове ({hiddenClubsCount})
+                  </Button>
+                </div>
+              ) : null}
+              {clubsExpanded && filteredClubs.length > CLUBS_PAGE_SIZE ? (
+                <div className="landingClubsMore">
+                  <Button type="button" variant="ghost" onClick={() => setClubsExpanded(false)}>
+                    Покажи по-малко
+                  </Button>
+                </div>
+              ) : null}
+            </>
           )}
         </section>
 
