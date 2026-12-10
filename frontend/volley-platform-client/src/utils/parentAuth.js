@@ -21,7 +21,7 @@ export function clearParentToken() {
 }
 
 export function parentLoginPath() {
-  return "/parent/login";
+  return "/login?role=parent";
 }
 
 export function parentPortalPath() {

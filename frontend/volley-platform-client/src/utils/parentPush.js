@@ -122,7 +122,7 @@ function chromeEnableUrl(isSession, legacyToken) {
   if (legacyToken) {
     return `${origin}/parent/${encodeURIComponent(legacyToken)}?enable_push=1`;
   }
-  return `${origin}/parent/login?enable_push=1`;
+  return `${origin}/login?role=parent&enable_push=1`;
 }
 
 /**

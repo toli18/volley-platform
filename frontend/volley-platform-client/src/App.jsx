@@ -24,6 +24,7 @@ export default function App() {
   const isPublicPortal = useMemo(() => {
     const path = location.pathname || "";
     return (
+      path === "/login" ||
       path === "/app" ||
       path.startsWith("/app/") ||
       path === "/parent" ||

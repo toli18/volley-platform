@@ -86,7 +86,7 @@ export default function MobileAppLanding() {
             Вход за треньор
           </Link>
           <Link
-            to="/parent/login"
+            to="/login?role=parent"
             className="uiBtn"
             style={{
               display: "block",
@@ -103,7 +103,7 @@ export default function MobileAppLanding() {
             Вход за родител
           </Link>
           <Link
-            to="/room/login"
+            to="/login?role=athlete"
             className="uiBtn"
             style={{
               display: "block",

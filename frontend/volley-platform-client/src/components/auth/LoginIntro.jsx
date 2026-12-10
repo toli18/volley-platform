@@ -3,8 +3,16 @@ import { useEffect, useState } from "react";
 const DEFAULT_VISIBLE_MS = 3400;
 const DEFAULT_FADE_MS = 900;
 
+function isCapacitorNative() {
+  try {
+    return Boolean(typeof window !== "undefined" && window.Capacitor?.isNativePlatform?.());
+  } catch {
+    return false;
+  }
+}
+
 export default function LoginIntro({ visibleMs = DEFAULT_VISIBLE_MS, fadeMs = DEFAULT_FADE_MS }) {
-  const [shouldRender, setShouldRender] = useState(true);
+  const [shouldRender, setShouldRender] = useState(() => isCapacitorNative());
   const [leaving, setLeaving] = useState(false);
 
   useEffect(() => {

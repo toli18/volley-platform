@@ -97,14 +97,14 @@ axiosInstance.interceptors.response.use(
       if (isParentSessionCall || (isParentPublicPath && getParentSessionToken())) {
         localStorage.removeItem("parent_access_token");
         localStorage.removeItem("vp_last_portal");
-        if (path !== "/parent/login") {
-          window.location.replace("/parent/login?session=expired");
+        if (path !== "/login") {
+          window.location.replace("/login?role=parent&session=expired");
         }
       } else if (isTeamRoomSessionCall || (isTeamRoomPublicPath && getTeamRoomSessionToken())) {
         localStorage.removeItem("athlete_room_access_token");
         localStorage.removeItem("vp_last_portal");
-        if (path !== "/room/login") {
-          window.location.replace("/room/login?session=expired");
+        if (path !== "/login") {
+          window.location.replace("/login?role=athlete&session=expired");
         }
       } else if (getStoredToken() && !isAuthLoginCall && path !== "/login") {
         clearAuthStorage();

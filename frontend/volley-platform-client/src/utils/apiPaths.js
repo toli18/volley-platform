@@ -118,6 +118,8 @@ export const API_PATHS = {
   FORUM_TAGS: "/api/forum/tags",
   FORUM_NOTIFICATIONS: "/api/forum/notifications",
   NAVBAR_FEED: "/api/navbar/feed",
+  PUBLIC_LANDING_OVERVIEW: "/api/public/landing-overview",
+  PUBLIC_RIS_STANDINGS: "/api/public/ris-standings",
   PUBLIC_PILOT_REQUEST: "/api/public/pilot-requests",
   PILOT_REQUESTS: "/api/pilot-requests",
   PILOT_REQUEST_UPDATE: (id) => `/api/pilot-requests/${id}`,

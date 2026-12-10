@@ -151,7 +151,7 @@ export default function TeamPortalCoachPanel({ teamId, teamName, coach }) {
             {teamRoomLoginUrl()}
           </Link>
           . Родителите — от{" "}
-          <Link to="/parent/login">родителския портал</Link>.
+          <Link to="/login?role=parent">родителския портал</Link>.
         </p>
 
         <TeamPortalCoachNews items={items} busy={busy} deleteItem={deleteItem} />

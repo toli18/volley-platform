@@ -21,7 +21,7 @@ export function clearTeamRoomToken() {
 }
 
 export function teamRoomLoginPath() {
-  return "/room/login";
+  return "/login?role=athlete";
 }
 
 export function teamRoomPortalPath() {

@@ -14,6 +14,7 @@ import Generator from "./pages/Generator.jsx";
 import CreateDrill from "./pages/CreateDrill.jsx";
 import { ToastProvider } from "./components/ToastProvider.jsx";
 import { installSpaBootRecovery } from "./utils/spaBootRecovery.js";
+import LoginRoleRedirect from "./components/landing/LoginRoleRedirect.jsx";
 const Home = React.lazy(() => import("./pages/Home.jsx"));
 
 const MyDrills = React.lazy(() => import("./pages/MyDrills.jsx"));
@@ -36,8 +37,6 @@ const TeamAttendance = React.lazy(() => import("./pages/TeamAttendance.jsx"));
 const TeamAttendanceReport = React.lazy(() => import("./pages/TeamAttendanceReport.jsx"));
 const TeamAthleteProfile = React.lazy(() => import("./pages/TeamAthleteProfile.jsx"));
 const ParentPortal = React.lazy(() => import("./pages/ParentPortal.jsx"));
-const ParentLogin = React.lazy(() => import("./pages/ParentLogin.jsx"));
-const TeamRoomLogin = React.lazy(() => import("./pages/TeamRoomLogin.jsx"));
 const TeamRoomPortal = React.lazy(() => import("./pages/TeamRoomPortal.jsx"));
 const MobileAppLanding = React.lazy(() => import("./pages/MobileAppLanding.jsx"));
 const PublicMatchWatch = React.lazy(() => import("./pages/PublicMatchWatch.jsx"));
@@ -153,19 +152,19 @@ const router = createBrowserRouter([
     children: [
       { path: "login", element: <Login /> },
       { path: "app", element: <MobileAppLanding /> },
-      { path: "parent/login", element: <ParentLogin /> },
+      { path: "parent/login", element: <LoginRoleRedirect role="parent" /> },
       { path: "parent/portal", element: <ParentPortal /> },
-      { path: "parent", element: <Navigate to="/parent/login" replace /> },
+      { path: "parent", element: <Navigate to="/login?role=parent" replace /> },
       { path: "parent/:token", element: <ParentPortal /> },
-      { path: "room/login", element: <TeamRoomLogin /> },
+      { path: "room/login", element: <LoginRoleRedirect role="athlete" /> },
       { path: "room/portal", element: <TeamRoomPortal /> },
-      { path: "room", element: <Navigate to="/room/login" replace /> },
+      { path: "room", element: <Navigate to="/login?role=athlete" replace /> },
       { path: "watch/:token", element: <PublicMatchWatch /> },
       { path: "sign/form-03b/:token", element: <PublicForm03bSign /> },
       { path: "sign/form-parent2/:token", element: <PublicFormParent2Sign /> },
       { path: "c/:slug", element: <PublicClubPage /> },
-      { path: "team/:token", element: <Navigate to="/room/login" replace /> },
-      { path: "team", element: <Navigate to="/room/login" replace /> },
+      { path: "team/:token", element: <Navigate to="/login?role=athlete" replace /> },
+      { path: "team", element: <Navigate to="/login?role=athlete" replace /> },
 
       // Изисква вписан потребител (всяка роля) — без сесия пренасочва към /login
       {

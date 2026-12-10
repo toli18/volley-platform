@@ -1,0 +1,591 @@
+.landingPage {
+  --landing-ink: #0b1f17;
+  --landing-muted: #3d5a4c;
+  --landing-panel: rgba(255, 255, 255, 0.94);
+  --landing-line: rgba(11, 81, 55, 0.14);
+  min-height: 100%;
+  color: var(--landing-ink);
+  background:
+    radial-gradient(ellipse 80% 50% at 10% -10%, rgba(12, 106, 71, 0.22), transparent 55%),
+    radial-gradient(ellipse 60% 40% at 90% 0%, rgba(9, 86, 58, 0.16), transparent 50%),
+    linear-gradient(180deg, #e8f4ee 0%, #f4faf7 38%, #eef6f1 100%);
+}
+
+.landingHero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(300px, 0.85fr);
+  gap: 28px;
+  align-items: start;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 28px 18px 18px;
+}
+
+.landingBrandBlock {
+  padding: 8px 4px 0;
+}
+
+.landingBrandTop {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.landingBrandLogo {
+  width: 72px;
+  height: 72px;
+  object-fit: contain;
+  background: #fff;
+  border-radius: 14px;
+  padding: 8px;
+  border: 1px solid var(--landing-line);
+  box-shadow: 0 10px 28px rgba(9, 86, 58, 0.12);
+}
+
+.landingBrandName {
+  font-size: 1.35rem;
+  font-weight: 900;
+  letter-spacing: 0.01em;
+  line-height: 1.15;
+}
+
+.landingBrandSub {
+  margin-top: 4px;
+  font-size: 0.92rem;
+  color: var(--landing-muted);
+  font-weight: 600;
+}
+
+.landingHeroTitle {
+  margin: 0 0 12px;
+  font-size: clamp(1.7rem, 3.2vw, 2.45rem);
+  line-height: 1.15;
+  font-weight: 900;
+  color: var(--brand-strong, #09563a);
+  max-width: 18ch;
+}
+
+.landingHeroLead {
+  margin: 0 0 22px;
+  max-width: 42ch;
+  font-size: 1.05rem;
+  line-height: 1.5;
+  color: var(--landing-muted);
+}
+
+.landingStats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 22px;
+}
+
+.landingStat {
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid var(--landing-line);
+  border-radius: 14px;
+  padding: 12px 10px;
+  text-align: center;
+  backdrop-filter: blur(6px);
+  animation: landingFadeUp 520ms ease both;
+}
+
+.landingStat:nth-child(2) { animation-delay: 60ms; }
+.landingStat:nth-child(3) { animation-delay: 120ms; }
+.landingStat:nth-child(4) { animation-delay: 180ms; }
+
+.landingStatValue {
+  display: block;
+  font-size: 1.45rem;
+  font-weight: 900;
+  color: var(--brand, #0c6a47);
+  line-height: 1.1;
+}
+
+.landingStatLabel {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--landing-muted);
+}
+
+.landingPilotBtn {
+  min-height: 48px;
+  font-weight: 800;
+}
+
+.landingLoginCard {
+  background: var(--landing-panel);
+  border: 1px solid var(--landing-line);
+  border-radius: 18px;
+  box-shadow: 0 18px 40px rgba(9, 50, 35, 0.12);
+  overflow: hidden;
+  animation: landingFadeUp 600ms ease both;
+}
+
+.landingLoginCardHead {
+  padding: 18px 18px 8px;
+}
+
+.landingLoginCardTitle {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 900;
+  color: var(--brand-strong, #09563a);
+}
+
+.landingLoginCardSub {
+  margin: 6px 0 0;
+  color: var(--landing-muted);
+  font-size: 0.92rem;
+}
+
+.landingLoginTabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding: 0 12px;
+}
+
+.landingLoginTab {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  border-radius: 12px;
+  padding: 10px 8px;
+  font-weight: 800;
+  font-size: 0.82rem;
+  color: var(--landing-muted);
+  cursor: pointer;
+  transition: background 160ms ease, color 160ms ease, border-color 160ms ease;
+}
+
+.landingLoginTab.is-active {
+  background: var(--badge-bg, #edf8f2);
+  border-color: var(--badge-border, #b8d9c8);
+  color: var(--badge-text, #0b5137);
+}
+
+.landingLoginTabPanel {
+  padding: 14px 18px 20px;
+}
+
+.landingLoginForm {
+  display: grid;
+  gap: 10px;
+}
+
+.landingBody {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 8px 18px 48px;
+  display: grid;
+  gap: 28px;
+}
+
+.landingLiveBanner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: linear-gradient(90deg, #1a0a0a, #3b1212 40%, #1f0d0d);
+  color: #fff;
+  border: 1px solid rgba(255, 80, 80, 0.35);
+  box-shadow: 0 12px 28px rgba(80, 10, 10, 0.2);
+}
+
+.landingLiveTitle {
+  font-weight: 900;
+  font-size: 1rem;
+  margin-right: 4px;
+}
+
+.landingLiveList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  flex: 1;
+}
+
+.landingLiveLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  text-decoration: none;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  padding: 8px 12px;
+  font-weight: 700;
+  font-size: 0.88rem;
+}
+
+.landingLiveLink:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.landingLiveScore {
+  opacity: 0.85;
+  font-variant-numeric: tabular-nums;
+}
+
+.landingSection {
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid var(--landing-line);
+  border-radius: 18px;
+  padding: 20px 18px 22px;
+}
+
+.landingSectionHead {
+  margin-bottom: 16px;
+}
+
+.landingSectionTitle {
+  margin: 0 0 6px;
+  font-size: 1.25rem;
+  font-weight: 900;
+  color: var(--brand-strong, #09563a);
+}
+
+.landingSectionSub {
+  margin: 0;
+  color: var(--landing-muted);
+  line-height: 1.45;
+  max-width: 60ch;
+}
+
+.landingMuted {
+  color: var(--landing-muted);
+  margin: 8px 0 0;
+}
+
+.landingRisFilters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.landingFilter {
+  display: grid;
+  gap: 6px;
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--landing-muted);
+}
+
+.landingRisTableWrap {
+  overflow-x: auto;
+  border: 1px solid var(--landing-line);
+  border-radius: 12px;
+}
+
+.landingRisTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+
+.landingRisTable th,
+.landingRisTable td {
+  padding: 10px 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--landing-line);
+}
+
+.landingRisTable th {
+  background: var(--badge-bg, #edf8f2);
+  color: var(--badge-text, #0b5137);
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.landingRisStage {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--landing-muted);
+  font-weight: 600;
+}
+
+.landingRisNext {
+  margin-top: 16px;
+}
+
+.landingRisNextTitle {
+  margin: 0 0 8px;
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+.landingRisNextList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.landingRisNextList li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(12, 106, 71, 0.06);
+  border: 1px solid var(--landing-line);
+}
+
+.landingRisNextMatch {
+  font-weight: 700;
+}
+
+.landingRisNextWhen {
+  color: var(--landing-muted);
+  font-size: 0.88rem;
+  white-space: nowrap;
+}
+
+.landingClubsToolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.landingClubsToolbar .uiInput {
+  min-width: 180px;
+  flex: 1;
+}
+
+.landingClubsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.landingClubCard {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid var(--landing-line);
+  background: #fff;
+  text-decoration: none;
+  color: inherit;
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+
+.landingClubCard:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 24px rgba(9, 86, 58, 0.12);
+}
+
+.landingClubLogo {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  border-radius: 10px;
+  background: #f7fbf9;
+  border: 1px solid var(--landing-line);
+  padding: 4px;
+}
+
+.landingClubLogoFallback {
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: var(--badge-bg, #edf8f2);
+  color: var(--brand, #0c6a47);
+  font-weight: 900;
+}
+
+.landingClubName {
+  font-weight: 900;
+  font-size: 1.02rem;
+  color: var(--brand-strong, #09563a);
+}
+
+.landingClubMeta {
+  font-size: 0.88rem;
+  color: var(--landing-muted);
+}
+
+.landingClubCta {
+  margin-top: 4px;
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: var(--brand, #0c6a47);
+}
+
+.landingBenefits {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.landingBenefitCard {
+  padding: 16px;
+  border-radius: 14px;
+  border: 1px solid var(--landing-line);
+  background: linear-gradient(180deg, #fff, #f5faf7);
+}
+
+.landingBenefitCard h3 {
+  margin: 0 0 8px;
+  font-size: 1.05rem;
+  font-weight: 900;
+  color: var(--brand-strong, #09563a);
+}
+
+.landingBenefitCard p {
+  margin: 0;
+  color: var(--landing-muted);
+  line-height: 1.45;
+  font-size: 0.94rem;
+}
+
+.landingArticles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.landingArticleCard {
+  padding: 16px;
+  border-radius: 14px;
+  border: 1px solid var(--landing-line);
+  background: #fff;
+  display: grid;
+  gap: 8px;
+}
+
+.landingArticleCard h3 {
+  margin: 0;
+  font-size: 1.02rem;
+  font-weight: 900;
+  color: var(--landing-ink);
+}
+
+.landingArticleCard p {
+  margin: 0;
+  color: var(--landing-muted);
+  line-height: 1.45;
+  font-size: 0.92rem;
+}
+
+.landingArticleNote {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--badge-text, #0b5137);
+  background: var(--badge-bg, #edf8f2);
+  border: 1px solid var(--badge-border, #b8d9c8);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+
+.landingFooterLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+  padding-top: 8px;
+}
+
+.landingPilotForm {
+  display: grid;
+  gap: 10px;
+}
+
+.landingPilotRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.landingPilotNote {
+  resize: vertical;
+  min-height: 72px;
+}
+
+.landingPilotHoney {
+  position: absolute;
+  left: -9999px;
+  opacity: 0;
+  height: 0;
+  width: 0;
+}
+
+.landingPilotActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.landingPilotDone {
+  display: grid;
+  gap: 14px;
+}
+
+@keyframes landingFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 920px) {
+  .landingHero {
+    grid-template-columns: 1fr;
+    padding-top: 18px;
+  }
+
+  .landingHeroTitle {
+    max-width: none;
+  }
+
+  .landingStats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .landingRisFilters,
+  .landingBenefits,
+  .landingArticles {
+    grid-template-columns: 1fr;
+  }
+
+  .landingLoginTabs {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 520px) {
+  .landingStats {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .landingPilotRow {
+    grid-template-columns: 1fr;
+  }
+
+  .landingRisNextList li {
+    flex-direction: column;
+  }
+}
