@@ -197,7 +197,7 @@ export default function PublicClubPage() {
           </div>
         </header>
 
-        <div className="publicClub__enroll">
+        <div className="publicClub__enroll" id="enroll">
           <h2>Записване за пробна тренировка</h2>
           <p className="publicClub__sectionLead">
             Избери група по пол и години → виж следващите 5 тренировки → попълни данните.

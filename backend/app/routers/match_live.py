@@ -777,7 +777,8 @@ def live_share(
         match.live_share_token = token
         db.commit()
         db.refresh(match)
-    return MatchLiveShareRead(share_token=token, share_path=f"/watch/{token}")
+    # mode=stats: пълен панел за помощник; без query = публичен spectate за фенове
+    return MatchLiveShareRead(share_token=token, share_path=f"/watch/{token}?mode=stats")
 
 
 @router.post("/{match_id}/live/share/revoke", response_model=MatchLiveStateRead)

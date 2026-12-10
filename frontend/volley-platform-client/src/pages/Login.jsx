@@ -23,19 +23,9 @@ const BENEFITS = [
   },
   {
     title: "Родители и фенове",
-    text: "Родителски портал, публични клубни страници, записване на проба и класирания от RIS БФВ.",
+    text: "Родителски портал, публични клубни страници, записване на проба и актуални класирания.",
   },
 ];
-
-function formatLiveScore(score) {
-  if (!score || typeof score !== "object") return "";
-  const sets = `${score.sets_home ?? 0}:${score.sets_away ?? 0}`;
-  const cur = score.current_set;
-  if (cur && (cur.home != null || cur.away != null)) {
-    return `${sets} (${cur.home ?? 0}-${cur.away ?? 0})`;
-  }
-  return sets;
-}
 
 export default function Login() {
   const toast = useToast();
@@ -68,7 +58,6 @@ export default function Login() {
   }, []);
 
   const stats = overview?.stats || {};
-  const liveMatches = Array.isArray(overview?.live_matches) ? overview.live_matches : [];
   const articles = Array.isArray(overview?.featured_articles) ? overview.featured_articles : [];
   const clubs = Array.isArray(overview?.clubs) ? overview.clubs : [];
 
@@ -86,7 +75,7 @@ export default function Login() {
     return clubs.filter((c) => {
       if (clubRegion && (c.bvf_region || "") !== clubRegion) return false;
       if (!q) return true;
-      const hay = `${c.name || ""} ${c.city || ""} ${c.bvf_region || ""}`.toLowerCase();
+      const hay = `${c.name || ""} ${c.city || ""} ${c.bvf_region || ""} ${c.contact_phone || ""}`.toLowerCase();
       return hay.includes(q);
     });
   }, [clubs, clubQuery, clubRegion]);
@@ -150,38 +139,21 @@ export default function Login() {
       </section>
 
       <div className="landingBody">
-        {liveMatches.length > 0 ? (
-          <div className="landingLiveBanner" role="status">
-            <span className="landingLiveTitle">🔴 Мачове на живо</span>
-            <ul className="landingLiveList">
-              {liveMatches.map((m) => (
-                <li key={m.id}>
-                  <Link className="landingLiveLink" to={`/watch/${m.share_token}`}>
-                    <span>
-                      {m.home_team} vs {m.away_team}
-                    </span>
-                    <span className="landingLiveScore">{formatLiveScore(m.score)}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
-
         <RisStandingsSection />
 
         <section className="landingSection">
           <div className="landingSectionHead">
             <h2 className="landingSectionTitle">Клубове в платформата</h2>
             <p className="landingSectionSub">
-              Разгледайте публичните страници за информация и записване на пробна тренировка.
+              Всички клубове в системата. Кликни върху клуб с отворено записване, за да заявиш пробна
+              тренировка.
             </p>
           </div>
           <div className="landingClubsToolbar">
             <input
               className="uiInput"
               type="search"
-              placeholder="Търсене по клуб или град"
+              placeholder="Търсене по клуб, град или телефон"
               value={clubQuery}
               onChange={(e) => setClubQuery(e.target.value)}
               aria-label="Търсене на клуб"
@@ -201,25 +173,60 @@ export default function Login() {
             </select>
           </div>
           {filteredClubs.length === 0 ? (
-            <p className="landingMuted">Няма публични клубове за избрания филтър.</p>
+            <p className="landingMuted">Няма клубове за избрания филтър.</p>
           ) : (
             <div className="landingClubsGrid">
-              {filteredClubs.map((c) => (
-                <Link key={c.id} className="landingClubCard" to={`/c/${c.public_slug}`}>
-                  {c.logo_url ? (
-                    <img src={c.logo_url} alt="" className="landingClubLogo" loading="lazy" />
-                  ) : (
-                    <div className="landingClubLogoFallback" aria-hidden>
-                      {(c.name || "?").slice(0, 1).toUpperCase()}
+              {filteredClubs.map((c) => {
+                const phone = (c.contact_phone || "").trim();
+                const canEnroll = Boolean(c.enrollment_open && c.public_slug);
+                const body = (
+                  <>
+                    {c.logo_url ? (
+                      <img src={c.logo_url} alt="" className="landingClubLogo" loading="lazy" />
+                    ) : (
+                      <div className="landingClubLogoFallback" aria-hidden>
+                        {(c.name || "?").slice(0, 1).toUpperCase()}
+                      </div>
+                    )}
+                    <div className="landingClubName">{c.name}</div>
+                    <div className="landingClubMeta">
+                      {[c.city, c.bvf_region].filter(Boolean).join(" · ") || "България"}
                     </div>
-                  )}
-                  <div className="landingClubName">{c.name}</div>
-                  <div className="landingClubMeta">
-                    {[c.city, c.bvf_region].filter(Boolean).join(" · ") || "България"}
+                    {phone ? (
+                      canEnroll ? (
+                        <span className="landingClubPhone">{phone}</span>
+                      ) : (
+                        <a className="landingClubPhone" href={`tel:${phone.replace(/\s+/g, "")}`}>
+                          {phone}
+                        </a>
+                      )
+                    ) : (
+                      <span className="landingClubPhone landingClubPhone--empty">Няма телефон</span>
+                    )}
+                    {canEnroll ? (
+                      <div className="landingClubCta">Запиши пробна тренировка</div>
+                    ) : (
+                      <div className="landingClubCta landingClubCta--muted">Записването не е активирано</div>
+                    )}
+                  </>
+                );
+                if (canEnroll) {
+                  return (
+                    <Link
+                      key={c.id}
+                      className="landingClubCard landingClubCard--enroll"
+                      to={`/c/${c.public_slug}#enroll`}
+                    >
+                      {body}
+                    </Link>
+                  );
+                }
+                return (
+                  <div key={c.id} className="landingClubCard landingClubCard--static">
+                    {body}
                   </div>
-                  <div className="landingClubCta">Към клубната страница</div>
-                </Link>
-              ))}
+                );
+              })}
             </div>
           )}
         </section>

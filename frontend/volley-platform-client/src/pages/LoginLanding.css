@@ -187,58 +187,6 @@
   gap: 28px;
 }
 
-.landingLiveBanner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px 16px;
-  padding: 14px 16px;
-  border-radius: 14px;
-  background: linear-gradient(90deg, #1a0a0a, #3b1212 40%, #1f0d0d);
-  color: #fff;
-  border: 1px solid rgba(255, 80, 80, 0.35);
-  box-shadow: 0 12px 28px rgba(80, 10, 10, 0.2);
-}
-
-.landingLiveTitle {
-  font-weight: 900;
-  font-size: 1rem;
-  margin-right: 4px;
-}
-
-.landingLiveList {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  flex: 1;
-}
-
-.landingLiveLink {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  text-decoration: none;
-  color: #fff;
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  border-radius: 999px;
-  padding: 8px 12px;
-  font-weight: 700;
-  font-size: 0.88rem;
-}
-
-.landingLiveLink:hover {
-  background: rgba(255, 255, 255, 0.18);
-}
-
-.landingLiveScore {
-  opacity: 0.85;
-  font-variant-numeric: tabular-nums;
-}
-
 .landingSection {
   background: rgba(255, 255, 255, 0.78);
   border: 1px solid var(--landing-line);
@@ -318,6 +266,38 @@
   font-weight: 600;
 }
 
+.landingRisChampTitle {
+  margin: 0 0 10px;
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--brand-strong, #09563a);
+}
+
+.landingRisCompTabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+.landingRisCompTab {
+  appearance: none;
+  border: 1px solid var(--landing-line);
+  background: #fff;
+  border-radius: 999px;
+  padding: 7px 12px;
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--landing-muted);
+  cursor: pointer;
+}
+
+.landingRisCompTab.is-active {
+  background: var(--badge-bg, #edf8f2);
+  border-color: var(--badge-border, #b8d9c8);
+  color: var(--badge-text, #0b5137);
+}
+
 .landingRisNext {
   margin-top: 16px;
 }
@@ -383,12 +363,19 @@
   background: #fff;
   text-decoration: none;
   color: inherit;
-  transition: transform 160ms ease, box-shadow 160ms ease;
+  transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
 }
 
-.landingClubCard:hover {
+.landingClubCard--enroll:hover {
   transform: translateY(-2px);
   box-shadow: 0 12px 24px rgba(9, 86, 58, 0.12);
+  border-color: rgba(12, 106, 71, 0.35);
+}
+
+.landingClubCard--static {
+  cursor: default;
+  opacity: 0.92;
+  background: #fbfefc;
 }
 
 .landingClubLogo {
@@ -423,11 +410,32 @@
   color: var(--landing-muted);
 }
 
+.landingClubPhone {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: var(--brand-strong, #09563a);
+  text-decoration: none;
+}
+
+.landingClubPhone:hover {
+  text-decoration: underline;
+}
+
+.landingClubPhone--empty {
+  font-weight: 600;
+  color: var(--landing-muted);
+}
+
 .landingClubCta {
   margin-top: 4px;
   font-size: 0.85rem;
   font-weight: 800;
   color: var(--brand, #0c6a47);
+}
+
+.landingClubCta--muted {
+  color: var(--landing-muted);
+  font-weight: 700;
 }
 
 .landingBenefits {

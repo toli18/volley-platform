@@ -292,7 +292,7 @@ class MatchLiveLockIn(BaseModel):
 
 class MatchLiveShareRead(BaseModel):
     share_token: str
-    share_path: str  # /watch/{token}
+    share_path: str  # /watch/{token}?mode=stats
 
 
 class MatchLivePositionsIn(BaseModel):

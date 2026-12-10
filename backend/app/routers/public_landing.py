@@ -17,14 +17,10 @@ from app.models import (
     Athlete,
     Club,
     Drill,
-    Match,
-    MatchSet,
-    MatchStatus,
     Team,
     User,
     UserRole,
 )
-from app.services.match_live import count_sets_won
 from app.services.ris_client import (
     RisApiError,
     current_season_year,
@@ -109,28 +105,49 @@ def _build_landing_overview(db: Session) -> dict[str, Any]:
         db.query(func.count(Athlete.id)).filter(Athlete.is_active.is_(True)).scalar() or 0
     )
 
-    public_clubs = (
+    all_clubs = (
         db.query(Club)
-        .filter(
-            Club.is_active.is_(True),
-            Club.public_page_enabled.is_(True),
-            Club.public_slug.isnot(None),
-            Club.public_slug != "",
-        )
+        .filter(Club.is_active.is_(True))
         .order_by(Club.name.asc())
         .all()
     )
-    clubs = [
-        {
-            "id": c.id,
-            "name": c.name,
-            "city": c.city,
-            "bvf_region": c.bvf_region,
-            "public_slug": c.public_slug,
-            "logo_url": c.logo_url,
-        }
-        for c in public_clubs
-    ]
+    enroll_club_ids = {
+        int(cid)
+        for (cid,) in (
+            db.query(Team.club_id)
+            .filter(
+                Team.club_id.isnot(None),
+                Team.is_active.is_(True),
+                Team.public_enrollment_open.is_(True),
+            )
+            .distinct()
+            .all()
+        )
+        if cid is not None
+    }
+    clubs_raw = []
+    for c in all_clubs:
+        slug = (c.public_slug or "").strip() or None
+        page_on = bool(c.public_page_enabled) and bool(slug)
+        enrollment_open = page_on and int(c.id) in enroll_club_ids
+        clubs_raw.append(
+            {
+                "id": c.id,
+                "name": c.name,
+                "city": c.city,
+                "bvf_region": c.bvf_region,
+                "contact_phone": c.contact_phone,
+                "public_slug": slug if page_on else None,
+                "logo_url": c.logo_url,
+                "public_page_enabled": page_on,
+                "enrollment_open": enrollment_open,
+            }
+        )
+    # Отворените за записване първи, после по име
+    clubs = sorted(
+        clubs_raw,
+        key=lambda row: (0 if row["enrollment_open"] else 1, (row["name"] or "").lower()),
+    )
 
     articles = (
         db.query(Article)
@@ -149,19 +166,6 @@ def _build_landing_overview(db: Session) -> dict[str, Any]:
         for a in articles
     ]
 
-    live_rows = (
-        db.query(Match)
-        .filter(
-            Match.status == MatchStatus.live,
-            Match.live_share_token.isnot(None),
-            Match.live_share_token != "",
-        )
-        .order_by(Match.updated_at.desc())
-        .limit(20)
-        .all()
-    )
-    live_matches = _serialize_live_matches(db, live_rows)
-
     return {
         "stats": {
             "active_clubs": int(active_clubs),
@@ -171,53 +175,7 @@ def _build_landing_overview(db: Session) -> dict[str, Any]:
         },
         "clubs": clubs,
         "featured_articles": featured_articles,
-        "live_matches": live_matches,
     }
-
-
-def _serialize_live_matches(db: Session, matches: list[Match]) -> list[dict[str, Any]]:
-    if not matches:
-        return []
-
-    team_ids = {int(m.team_id) for m in matches if m.team_id}
-    team_map: dict[int, Team] = {}
-    if team_ids:
-        for t in db.query(Team).filter(Team.id.in_(team_ids)).all():
-            team_map[int(t.id)] = t
-
-    match_ids = [int(m.id) for m in matches]
-    sets_by_match: dict[int, list[MatchSet]] = {mid: [] for mid in match_ids}
-    if match_ids:
-        for s in db.query(MatchSet).filter(MatchSet.match_id.in_(match_ids)).all():
-            sets_by_match.setdefault(int(s.match_id), []).append(s)
-
-    out: list[dict[str, Any]] = []
-    for m in matches:
-        team = team_map.get(int(m.team_id)) if m.team_id else None
-        home = (team.name if team else None) or "Наш отбор"
-        away = (m.opponent_name or "").strip() or "Противник"
-        sets = sets_by_match.get(int(m.id), [])
-        us, opp = count_sets_won(sets)
-        current = None
-        for s in sets:
-            status = s.status.value if hasattr(s.status, "value") else str(s.status)
-            if status == "in_progress":
-                current = {"home": int(s.our_score), "away": int(s.opp_score), "set": int(s.set_number)}
-                break
-        out.append(
-            {
-                "id": m.id,
-                "home_team": home,
-                "away_team": away,
-                "score": {
-                    "sets_home": us,
-                    "sets_away": opp,
-                    "current_set": current,
-                },
-                "share_token": m.live_share_token,
-            }
-        )
-    return out
 
 
 @router.get("/landing-overview")
@@ -231,6 +189,19 @@ def landing_overview(db: Session = Depends(get_db)):
     return payload
 
 
+def _championship_in_region(champ: dict, region_id: int) -> bool:
+    regions = champ.get("regions") if isinstance(champ, dict) else None
+    if not isinstance(regions, list) or not regions:
+        return True
+    for row in regions:
+        if not isinstance(row, dict):
+            continue
+        rid = row.get("id")
+        if rid is not None and int(rid) == int(region_id):
+            return True
+    return False
+
+
 def _build_ris_standings(
     *,
     age_group_id: int | None,
@@ -241,34 +212,37 @@ def _build_ris_standings(
     age_groups = list_age_groups()
     regions = list_regions()
     championships = list_championships(season, age_group=age_group_id)
+    if not isinstance(championships, list):
+        championships = []
+    if region_id is not None:
+        championships = [
+            c for c in championships if isinstance(c, dict) and _championship_in_region(c, region_id)
+        ]
 
-    standings = None
     championship_detail = None
     if championship_id is not None:
+        # fresh=False: разчитаме на кеша на ris_client + нашия endpoint cache
         championship_detail = get_championship(int(championship_id), fresh=False)
-        if isinstance(championship_detail, dict):
-            standings = (
-                championship_detail.get("standings")
-                or championship_detail.get("table")
-                or championship_detail.get("ranking")
-            )
 
     next_day = next_game_day(season)
-    if isinstance(next_day, dict) and (age_group_id is not None or region_id is not None):
+    if isinstance(next_day, dict) and age_group_id is not None:
         games = next_day.get("games")
         if isinstance(games, list):
             filtered = []
             for g in games:
                 if not isinstance(g, dict):
                     continue
-                if age_group_id is not None:
-                    ag = g.get("ageGroupId") or g.get("age_group_id") or g.get("ageGroup")
-                    if ag is not None and int(ag) != int(age_group_id):
-                        continue
-                if region_id is not None:
-                    rg = g.get("regionId") or g.get("region_id") or g.get("region")
-                    if rg is not None and int(rg) != int(region_id):
-                        continue
+                champ = g.get("championship") if isinstance(g.get("championship"), dict) else {}
+                ag = champ.get("ageGroup") if isinstance(champ.get("ageGroup"), dict) else None
+                ag_id = None
+                if isinstance(ag, dict):
+                    ag_id = ag.get("id")
+                elif ag is not None:
+                    ag_id = ag
+                if ag_id is None:
+                    ag_id = g.get("ageGroupId") or g.get("age_group_id")
+                if ag_id is not None and int(ag_id) != int(age_group_id):
+                    continue
                 filtered.append(g)
             next_day = {**next_day, "games": filtered}
 
@@ -277,8 +251,8 @@ def _build_ris_standings(
             "season": season,
             "age_groups": age_groups if isinstance(age_groups, list) else [],
             "regions": regions if isinstance(regions, list) else [],
-            "championships": championships if isinstance(championships, list) else [],
-            "standings": standings,
+            "championships": championships,
+            # standings живеят в championship.competitions[].standings (и finalStandings)
             "championship": championship_detail,
             "next_day": next_day,
             "filters": {
@@ -286,7 +260,6 @@ def _build_ris_standings(
                 "region_id": region_id,
                 "championship_id": championship_id,
             },
-            "source": "ris.bgvolley.dev",
         }
     )
 

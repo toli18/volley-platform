@@ -5,11 +5,12 @@ import { API_PATHS } from "../../utils/apiPaths";
 function pickLabel(row) {
   if (!row || typeof row !== "object") return "";
   return (
+    row.displayName ||
+    row.label ||
     row.name ||
     row.title ||
-    row.label ||
-    row.fullName ||
     row.shortName ||
+    row.fullName ||
     String(row.id ?? "")
   );
 }
@@ -20,48 +21,25 @@ function pickId(row) {
   return row.id ?? row.ageGroupId ?? row.regionId ?? row.championshipId ?? "";
 }
 
-function flattenStandings(standings, championship) {
-  if (Array.isArray(standings)) return standings;
-  if (standings && typeof standings === "object") {
-    if (Array.isArray(standings.rows)) return standings.rows;
-    if (Array.isArray(standings.teams)) return standings.teams;
-  }
-  if (championship && typeof championship === "object") {
-    const stages = championship.stages || championship.groups || [];
-    if (Array.isArray(stages) && stages.length) {
-      const rows = [];
-      for (const stage of stages) {
-        const table = stage?.standings || stage?.table || stage?.ranking || [];
-        if (Array.isArray(table)) {
-          for (const r of table) rows.push({ ...r, _stage: pickLabel(stage) });
-        }
-      }
-      if (rows.length) return rows;
-    }
-  }
-  return [];
+function teamName(team) {
+  if (!team) return "-";
+  if (typeof team === "string") return team;
+  if (typeof team !== "object") return String(team);
+  return (team.displayName || team.name || "-").trim() || "-";
 }
 
-function standingCells(row) {
-  const team =
-    row.teamName ||
-    row.team ||
-    row.clubName ||
-    row.club ||
-    row.name ||
-    pickLabel(row);
-  const played = row.played ?? row.games ?? row.matches ?? row.p ?? "-";
-  const wins = row.wins ?? row.w ?? "-";
-  const losses = row.losses ?? row.l ?? "-";
-  const points = row.points ?? row.pts ?? row.score ?? "-";
-  const sets = row.setsRatio || row.setRatio || row.sets || null;
-  return { team, played, wins, losses, points, sets, stage: row._stage };
+function championshipMatchesRegion(champ, regionId) {
+  if (!regionId) return true;
+  const regions = Array.isArray(champ?.regions) ? champ.regions : [];
+  if (!regions.length) return true; // национални / без регион
+  return regions.some((r) => String(pickId(r)) === String(regionId));
 }
 
 export default function RisStandingsSection() {
   const [ageGroupId, setAgeGroupId] = useState("");
   const [regionId, setRegionId] = useState("");
   const [championshipId, setChampionshipId] = useState("");
+  const [activeCompId, setActiveCompId] = useState("");
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -77,11 +55,25 @@ export default function RisStandingsSection() {
         if (regionId) params.region_id = Number(regionId);
         if (championshipId) params.championship_id = Number(championshipId);
         const res = await axiosInstance.get(API_PATHS.PUBLIC_RIS_STANDINGS, { params });
-        if (!cancelled) setData(res.data || null);
+        if (cancelled) return;
+        const payload = res.data || null;
+        setData(payload);
+        const comps = Array.isArray(payload?.championship?.competitions)
+          ? payload.championship.competitions
+          : [];
+        if (comps.length) {
+          setActiveCompId((prev) => {
+            if (prev && comps.some((c) => String(c.id) === String(prev))) return prev;
+            return String(comps[0].id);
+          });
+        } else {
+          setActiveCompId("");
+        }
       } catch {
         if (!cancelled) {
-          setError("Класиранията от RIS временно не са достъпни.");
+          setError("Класиранията временно не са достъпни.");
           setData(null);
+          setActiveCompId("");
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -95,11 +87,25 @@ export default function RisStandingsSection() {
 
   const ageGroups = Array.isArray(data?.age_groups) ? data.age_groups : [];
   const regions = Array.isArray(data?.regions) ? data.regions : [];
-  const championships = Array.isArray(data?.championships) ? data.championships : [];
-  const rows = useMemo(
-    () => flattenStandings(data?.standings, data?.championship),
-    [data]
+  const championships = useMemo(() => {
+    const rows = Array.isArray(data?.championships) ? data.championships : [];
+    return rows.filter((c) => championshipMatchesRegion(c, regionId));
+  }, [data, regionId]);
+
+  const championship = data?.championship || null;
+  const competitions = useMemo(
+    () => (Array.isArray(championship?.competitions) ? championship.competitions : []),
+    [championship]
   );
+  const activeComp =
+    competitions.find((c) => String(c.id) === String(activeCompId)) || competitions[0] || null;
+  const standings = Array.isArray(activeComp?.standings)
+    ? activeComp.standings
+    : Array.isArray(championship?.finalStandings)
+      ? championship.finalStandings
+      : [];
+  const bracket = activeComp?.bracket || null;
+
   const nextGames = useMemo(() => {
     const nd = data?.next_day;
     if (!nd) return [];
@@ -108,12 +114,14 @@ export default function RisStandingsSection() {
     return [];
   }, [data]);
 
+  const champTitle = championship?.label || championship?.name || "";
+
   return (
     <section className="landingSection landingRis">
       <div className="landingSectionHead">
-        <h2 className="landingSectionTitle">Класирания и резултати (RIS БФВ)</h2>
+        <h2 className="landingSectionTitle">Класирания и резултати</h2>
         <p className="landingSectionSub">
-          Живи данни от състезателния календар на Българската федерация по волейбол.
+          Актуални класирания и предстоящи мачове от състезателния календар.
         </p>
       </div>
 
@@ -126,6 +134,7 @@ export default function RisStandingsSection() {
             onChange={(e) => {
               setAgeGroupId(e.target.value);
               setChampionshipId("");
+              setActiveCompId("");
             }}
           >
             <option value="">Всички</option>
@@ -144,7 +153,11 @@ export default function RisStandingsSection() {
           <select
             className="uiInput"
             value={regionId}
-            onChange={(e) => setRegionId(e.target.value)}
+            onChange={(e) => {
+              setRegionId(e.target.value);
+              setChampionshipId("");
+              setActiveCompId("");
+            }}
           >
             <option value="">Всички</option>
             {regions.map((g) => {
@@ -162,7 +175,10 @@ export default function RisStandingsSection() {
           <select
             className="uiInput"
             value={championshipId}
-            onChange={(e) => setChampionshipId(e.target.value)}
+            onChange={(e) => {
+              setChampionshipId(e.target.value);
+              setActiveCompId("");
+            }}
           >
             <option value="">Изберете първенство</option>
             {championships.map((g) => {
@@ -180,11 +196,40 @@ export default function RisStandingsSection() {
       {loading ? <p className="landingMuted">Зареждане...</p> : null}
       {error ? <p className="uiErrorText">{error}</p> : null}
 
-      {!loading && !error && championshipId && rows.length === 0 ? (
-        <p className="landingMuted">Няма класиране за избраното първенство.</p>
+      {!championshipId && !loading && !error ? (
+        <p className="landingMuted">Изберете първенство, за да видите класирането.</p>
       ) : null}
 
-      {rows.length > 0 ? (
+      {championshipId && champTitle && !loading ? (
+        <p className="landingRisChampTitle">{champTitle}</p>
+      ) : null}
+
+      {championshipId && competitions.length > 1 ? (
+        <div className="landingRisCompTabs" role="tablist" aria-label="Групи">
+          {competitions.map((c) => (
+            <button
+              key={String(c.id)}
+              type="button"
+              role="tab"
+              aria-selected={String(activeComp?.id) === String(c.id)}
+              className={`landingRisCompTab${String(activeComp?.id) === String(c.id) ? " is-active" : ""}`}
+              onClick={() => setActiveCompId(String(c.id))}
+            >
+              {c.name || `Група ${c.id}`}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      {championshipId && !loading && !error && standings.length === 0 && bracket ? (
+        <p className="landingMuted">Елиминационна фаза. Таблицацата се показва при групова фаза.</p>
+      ) : null}
+
+      {championshipId && !loading && !error && standings.length === 0 && !bracket ? (
+        <p className="landingMuted">Няма класиране за избраното първенство все още.</p>
+      ) : null}
+
+      {standings.length > 0 ? (
         <div className="landingRisTableWrap">
           <table className="landingRisTable">
             <thead>
@@ -194,23 +239,34 @@ export default function RisStandingsSection() {
                 <th>М</th>
                 <th>П</th>
                 <th>З</th>
+                <th>С</th>
                 <th>Т</th>
               </tr>
             </thead>
             <tbody>
-              {rows.map((row, idx) => {
-                const c = standingCells(row);
+              {standings.map((row, idx) => {
+                const team = teamName(row.team || row.club || row);
+                const played = row.played ?? row.games ?? row.matches ?? 0;
+                const wins = row.won ?? row.wins ?? row.w ?? 0;
+                const losses = row.lost ?? row.losses ?? row.l ?? 0;
+                const setsWon = row.setsWon ?? row.sets_won;
+                const setsLost = row.setsLost ?? row.sets_lost;
+                const sets =
+                  setsWon != null || setsLost != null
+                    ? `${setsWon ?? 0}:${setsLost ?? 0}`
+                    : row.setsRatio || row.sets || "-";
+                const points = row.points ?? row.pts ?? 0;
                 return (
-                  <tr key={`${c.team}-${idx}`}>
+                  <tr key={`${team}-${row.rank ?? idx}`}>
                     <td>{row.rank ?? row.position ?? idx + 1}</td>
+                    <td>{team}</td>
+                    <td>{played}</td>
+                    <td>{wins}</td>
+                    <td>{losses}</td>
+                    <td>{sets}</td>
                     <td>
-                      {c.team}
-                      {c.stage ? <span className="landingRisStage">{c.stage}</span> : null}
+                      <strong>{points}</strong>
                     </td>
-                    <td>{c.played}</td>
-                    <td>{c.wins}</td>
-                    <td>{c.losses}</td>
-                    <td>{c.points}</td>
                   </tr>
                 );
               })}
@@ -219,26 +275,18 @@ export default function RisStandingsSection() {
         </div>
       ) : null}
 
-      {!championshipId && !loading && !error ? (
-        <p className="landingMuted">Изберете първенство, за да видите класирането.</p>
-      ) : null}
-
       {nextGames.length > 0 ? (
         <div className="landingRisNext">
           <h3 className="landingRisNextTitle">Предстоящи мачове</h3>
           <ul className="landingRisNextList">
             {nextGames.slice(0, 8).map((g, idx) => {
-              const home =
-                g.homeTeamName || g.homeTeam || g.home || g.teamA || g.hostName || "Домакин";
-              const away =
-                g.awayTeamName || g.awayTeam || g.away || g.teamB || g.guestName || "Гост";
-              const when = g.begTime || g.startTime || g.date || g.day || "";
+              const home = teamName(g.homeTeam || g.home || g.hostName);
+              const away = teamName(g.awayTeam || g.away || g.guestName);
+              const when = g.begTime || g.startTime || g.begDate || g.date || "";
               return (
                 <li key={String(g.id ?? idx)}>
                   <span className="landingRisNextMatch">
-                    {typeof home === "object" ? pickLabel(home) : home}
-                    {" vs "}
-                    {typeof away === "object" ? pickLabel(away) : away}
+                    {home} vs {away}
                   </span>
                   {when ? <span className="landingRisNextWhen">{String(when)}</span> : null}
                 </li>

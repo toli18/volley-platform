@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 
 import MatchCourt from "../components/matches/MatchCourt";
 import MatchLiveSideStats, { actionAffectsScore } from "../components/matches/MatchLiveSideStats";
@@ -21,6 +21,8 @@ const NO_PLAYER = new Set(["opp_point", "our_point", "opp_error"]);
 
 export default function PublicMatchWatch() {
   const { token } = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const statsMode = String(searchParams.get("mode") || "").toLowerCase() === "stats";
   const toast = useToast();
   const rootRef = useRef(null);
   const offlineRef = useRef(null);
@@ -32,9 +34,16 @@ export default function PublicMatchWatch() {
   const [phaseOverride, setPhaseOverride] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
 
+  const setStatsMode = (on) => {
+    const next = new URLSearchParams(searchParams);
+    if (on) next.set("mode", "stats");
+    else next.delete("mode");
+    setSearchParams(next, { replace: true });
+  };
+
   const { posByKey, hydrateFromServer, onPositionsChange } = useLiveCourtPositions({
     saveUrl: API_PATHS.PUBLIC_MATCH_LIVE_POSITIONS(token),
-    enabled: true,
+    enabled: statsMode,
   });
 
   const load = useCallback(
@@ -56,7 +65,7 @@ export default function PublicMatchWatch() {
         setError("");
         const data = await load();
         if (!alive) return;
-        if (data?.expired) setError("Линкът е изтрит — мачът е приключен.");
+        if (data?.expired) setError("Линкът е изтрит - мачът е приключен.");
       } catch (err) {
         if (!alive) return;
         setError(normalizeError(err, "Линкът не е валиден."));
@@ -99,7 +108,7 @@ export default function PublicMatchWatch() {
     if (resetPhase) setPhaseOverride(null);
     setState(data);
     hydrateFromServer(data?.court_positions);
-    if (data?.expired) setError("Мачът е приключен — линкът е изтрит.");
+    if (data?.expired) setError("Мачът е приключен - линкът е изтрит.");
   };
   const applyLiveResultRef = useRef(applyLiveResult);
   applyLiveResultRef.current = applyLiveResult;
@@ -120,7 +129,7 @@ export default function PublicMatchWatch() {
         return null;
       },
       onState: (data) => applyLiveResultRef.current(data, { resetPhase: true }),
-      onQueued: () => toast.info("Няма мрежа — действието е в буфер."),
+      onQueued: () => toast.info("Няма мрежа - действието е в буфер."),
       onFlushed: (n) => toast.success(n === 1 ? "Синхронизирано 1 действие." : `Синхронизирани ${n} действия.`),
       onError: (err) => toast.error(normalizeError(err, "Грешка при синхронизация.")),
     });
@@ -142,7 +151,7 @@ export default function PublicMatchWatch() {
         const req = el?.requestFullscreen || el?.webkitRequestFullscreen;
         if (req) await req.call(el);
       } catch {
-        /* iOS / locked — CSS fullscreen still works */
+        /* iOS / locked - CSS fullscreen still works */
       }
       return;
     }
@@ -258,101 +267,189 @@ export default function PublicMatchWatch() {
   const setFinished = mset?.status === "finished";
   const matchDone = state.status === "finished" || Boolean(state.match_won_by);
   const locked = Boolean(state.input_locked);
-  const canWrite = !locked && !matchDone && !setFinished;
+  const canWrite = statsMode && !locked && !matchDone && !setFinished;
   const autoPhase = mset?.we_serve ? "serve" : "receive";
   const activePhase = phaseOverride || state.phase || autoPhase;
   const phaseLabel = PHASES.find((p) => p.id === activePhase)?.label || activePhase;
   const posKey = `${mset?.rotation ?? 1}:${activePhase}`;
   const positionOverrides = posByKey[posKey] || null;
-  const canEditPositions = (activePhase === "receive" || activePhase === "serve") && canWrite;
+  const canEditPositions = statsMode && (activePhase === "receive" || activePhase === "serve") && canWrite;
+
+  if (!statsMode) {
+    return (
+      <div
+        ref={rootRef}
+        className={`publicWatchPage publicWatchPage--spectate${fullscreen ? " publicWatchPage--fs" : ""}`}
+      >
+        <div className="publicWatchTop">
+          <div>
+            <div className="publicWatchLivePill">На живо</div>
+            <strong>vs {state.opponent_name || "противник"}</strong>
+            <div className="publicWatchMeta">
+              {formatLabel} · сетове {state.sets_won_us ?? 0}:{state.sets_won_opp ?? 0}
+              {mset
+                ? ` · Гейм ${mset.set_number} · ${mset.we_serve ? "наш сервис" : "чужд сервис"}`
+                : ""}
+            </div>
+          </div>
+          <div className="publicWatchTopActions">
+            <button type="button" className="publicWatchFsBtn" onClick={() => setStatsMode(true)}>
+              Статистика / въвеждане
+            </button>
+            <button type="button" className="publicWatchFsBtn" onClick={toggleFullscreen}>
+              {fullscreen ? "Изход" : "Пълен екран"}
+            </button>
+          </div>
+        </div>
+
+        <div className="publicWatchSpectateScore">
+          <div className="publicWatchSpectateSide">
+            <div className="publicWatchSpectateLabel">Ние</div>
+            <div className="publicWatchSpectateNum">{mset?.our_score ?? 0}</div>
+          </div>
+          <div className="publicWatchSpectateMid">
+            <div className="publicWatchSpectateSets">
+              {state.sets_won_us ?? 0} : {state.sets_won_opp ?? 0}
+            </div>
+            <div className="publicWatchSpectateGame">Гейм {mset?.set_number ?? "-"}</div>
+            <div className="matchLiveServePill">
+              {mset ? (mset.we_serve ? "наш сервис" : "чужд сервис") : "-"}
+            </div>
+          </div>
+          <div className="publicWatchSpectateSide">
+            <div className="publicWatchSpectateLabel">Противник</div>
+            <div className="publicWatchSpectateNum">{mset?.opp_score ?? 0}</div>
+          </div>
+        </div>
+
+        {(state.sets || []).length > 0 ? (
+          <div className="matchLiveSetStrip">
+            {(state.sets || []).map((s) => (
+              <span key={s.set_number} className={s.status === "finished" ? "is-done" : "is-live"}>
+                G{s.set_number} {s.our_score}:{s.opp_score}
+              </span>
+            ))}
+          </div>
+        ) : null}
+
+        <MatchCourt
+          variant="pro"
+          layout="tactical"
+          size={fullscreen ? "lg" : "md"}
+          phase={activePhase}
+          rotation={mset?.rotation ?? 1}
+          system={state.system || "5-1"}
+          slots={state.court || []}
+          libero={state.libero}
+          showServe={Boolean(mset?.we_serve) && activePhase === "serve"}
+          title={`Ротация ${mset?.rotation ?? 1}`}
+          subtitle={`${state.system || "5-1"} · ${phaseLabel}`}
+          activeZone={null}
+          positionEditable={false}
+          positionOverrides={positionOverrides}
+          showAlignment={false}
+        />
+
+        <p className="publicWatchSpectateHint">
+          Това е публичен преглед. Треньорският панел за статистика и точки е опция:{" "}
+          <button type="button" className="publicWatchTextBtn" onClick={() => setStatsMode(true)}>
+            отвори статистика / въвеждане
+          </button>
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div ref={rootRef} className={`publicWatchPage${fullscreen ? " publicWatchPage--fs" : ""}`}>
       <div className="matchLiveHud publicWatchHud">
-      <div className="publicWatchTop">
-        <div>
-          <strong>vs {state.opponent_name || "противник"}</strong>
-          <div className="publicWatchMeta">
-            {formatLabel} · {state.sets_won_us ?? 0}:{state.sets_won_opp ?? 0}
-            {mset
-              ? ` · Гейм ${mset.set_number} · R${mset.rotation} · ${
-                  mset.we_serve ? "наш сервис" : "чужд сервис"
-                }`
-              : ""}
-            {locked ? " · заключено" : ""}
+        <div className="publicWatchTop">
+          <div>
+            <strong>vs {state.opponent_name || "противник"}</strong>
+            <div className="publicWatchMeta">
+              {formatLabel} · {state.sets_won_us ?? 0}:{state.sets_won_opp ?? 0}
+              {mset
+                ? ` · Гейм ${mset.set_number} · R${mset.rotation} · ${
+                    mset.we_serve ? "наш сервис" : "чужд сервис"
+                  }`
+                : ""}
+              {locked ? " · заключено" : ""}
+            </div>
           </div>
-        </div>
-        <div className="publicWatchTopActions">
-          <button type="button" className="publicWatchFsBtn" disabled={busy || !canWrite} onClick={undo}>
-            Undo
-          </button>
-          <button type="button" className="publicWatchFsBtn" onClick={toggleFullscreen}>
-            <span className="matchLiveBtnFull">{fullscreen ? "Изход от пълен екран" : "Пълен екран"}</span>
-            <span className="matchLiveBtnShort" aria-hidden>
-              {fullscreen ? "Изход" : "Екран"}
-            </span>
-          </button>
-        </div>
-      </div>
-
-      <div className="matchLiveScore publicWatchScore">
-        <div className="matchLiveScoreRow">
-          <div className="matchLiveScoreSide matchLiveScoreSide--us">
-            <button
-              type="button"
-              disabled={busy || !canWrite}
-              onClick={() => score("us")}
-              title="Точка за нас (без статистика на играч)"
-            >
-              +
+          <div className="publicWatchTopActions">
+            <button type="button" className="publicWatchFsBtn" onClick={() => setStatsMode(false)}>
+              Само преглед
             </button>
-            <div>
-              <div className="matchLiveScoreLabel">НИЕ</div>
-              <div className="matchLiveScoreNum">{mset?.our_score ?? 0}</div>
-            </div>
-          </div>
-          <div className="matchLiveScoreMid">
-            <div>Гейм {mset?.set_number ?? "—"}</div>
-            <div className="matchLiveServePill">
-              {mset ? (mset.we_serve ? "● наш сервис" : "○ чужд сервис") : "—"}
-            </div>
-          </div>
-          <div className="matchLiveScoreSide matchLiveScoreSide--opp">
-            <div>
-              <div className="matchLiveScoreLabel">OPP</div>
-              <div className="matchLiveScoreNum">{mset?.opp_score ?? 0}</div>
-            </div>
-            <button
-              type="button"
-              disabled={busy || !canWrite}
-              onClick={() => score("opp")}
-              title="Точка за противника (атака / блок-аут)"
-            >
-              +
+            <button type="button" className="publicWatchFsBtn" disabled={busy || !canWrite} onClick={undo}>
+              Undo
+            </button>
+            <button type="button" className="publicWatchFsBtn" onClick={toggleFullscreen}>
+              <span className="matchLiveBtnFull">{fullscreen ? "Изход от пълен екран" : "Пълен екран"}</span>
+              <span className="matchLiveBtnShort" aria-hidden>
+                {fullscreen ? "Изход" : "Екран"}
+              </span>
             </button>
           </div>
         </div>
 
-        <div className="matchLivePhaseBar" role="tablist">
-          {PHASES.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              role="tab"
-              aria-selected={activePhase === p.id}
-              className={`matchLivePhaseBtn${activePhase === p.id ? " is-active" : ""}`}
-              onClick={() => {
-                const next = p.id === autoPhase ? null : p.id;
-                setPhaseOverride(next);
-                load(next || undefined).catch(() => {});
-              }}
-            >
-              <span className="matchLivePhaseLabel">{p.label}</span>
-              {p.id === autoPhase && !phaseOverride ? <span className="matchLivePhaseAuto">auto</span> : null}
-            </button>
-          ))}
+        <div className="matchLiveScore publicWatchScore">
+          <div className="matchLiveScoreRow">
+            <div className="matchLiveScoreSide matchLiveScoreSide--us">
+              <button
+                type="button"
+                disabled={busy || !canWrite}
+                onClick={() => score("us")}
+                title="Точка за нас (без статистика на играч)"
+              >
+                +
+              </button>
+              <div>
+                <div className="matchLiveScoreLabel">НИЕ</div>
+                <div className="matchLiveScoreNum">{mset?.our_score ?? 0}</div>
+              </div>
+            </div>
+            <div className="matchLiveScoreMid">
+              <div>Гейм {mset?.set_number ?? "-"}</div>
+              <div className="matchLiveServePill">
+                {mset ? (mset.we_serve ? "наш сервис" : "чужд сервис") : "-"}
+              </div>
+            </div>
+            <div className="matchLiveScoreSide matchLiveScoreSide--opp">
+              <div>
+                <div className="matchLiveScoreLabel">OPP</div>
+                <div className="matchLiveScoreNum">{mset?.opp_score ?? 0}</div>
+              </div>
+              <button
+                type="button"
+                disabled={busy || !canWrite}
+                onClick={() => score("opp")}
+                title="Точка за противника (атака / блок-аут)"
+              >
+                +
+              </button>
+            </div>
+          </div>
+
+          <div className="matchLivePhaseBar" role="tablist">
+            {PHASES.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                role="tab"
+                aria-selected={activePhase === p.id}
+                className={`matchLivePhaseBtn${activePhase === p.id ? " is-active" : ""}`}
+                onClick={() => {
+                  const next = p.id === autoPhase ? null : p.id;
+                  setPhaseOverride(next);
+                  load(next || undefined).catch(() => {});
+                }}
+              >
+                <span className="matchLivePhaseLabel">{p.label}</span>
+                {p.id === autoPhase && !phaseOverride ? <span className="matchLivePhaseAuto">auto</span> : null}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
       </div>
 
       {locked ? <div className="matchLiveLockBanner">Въвеждането е заключено от треньора</div> : null}
