@@ -53,7 +53,32 @@ function externalHref(url) {
   return `https://${raw}`;
 }
 
-function MatchList({ title, items, emptyText }) {
+function scoreTone(ourSets, oppSets) {
+  if (ourSets == null || oppSets == null) return "";
+  if (Number(ourSets) > Number(oppSets)) return "is-win";
+  if (Number(ourSets) < Number(oppSets)) return "is-loss";
+  return "is-draw";
+}
+
+function matchAgeKey(match) {
+  return String(match?.age_group_name || "").trim();
+}
+
+function buildAgeTabs(championships, upcoming, recent) {
+  const order = [];
+  const seen = new Set();
+  const push = (label) => {
+    const key = String(label || "").trim();
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    order.push({ key, label: key });
+  };
+  for (const ch of championships || []) push(ch.age_group_name);
+  for (const m of [...(upcoming || []), ...(recent || [])]) push(m.age_group_name);
+  return order;
+}
+
+function MatchList({ title, items, emptyText, showAgeMeta }) {
   if (!items?.length) {
     return (
       <div className="publicClub__matchBlock">
@@ -69,9 +94,10 @@ function MatchList({ title, items, emptyText }) {
         {items.map((m) => {
           const score =
             m.our_sets != null && m.opp_sets != null ? `${m.our_sets}:${m.opp_sets}` : null;
+          const tone = scoreTone(m.our_sets, m.opp_sets);
           const vs = m.we_are_home
-            ? `срещу ${m.opponent_name || m.away_name || "—"}`
-            : `@ ${m.opponent_name || m.home_name || "—"}`;
+            ? `срещу ${m.opponent_name || m.away_name || "-"}`
+            : `@ ${m.opponent_name || m.home_name || "-"}`;
           return (
             <li key={String(m.id || `${m.date}-${m.opponent_name}`)}>
               <div className="publicClub__matchMain">
@@ -80,13 +106,17 @@ function MatchList({ title, items, emptyText }) {
                   {m.start_time ? ` · ${m.start_time}` : ""}
                 </strong>
                 <span>{vs}</span>
-                {m.age_group_name || m.championship_label ? (
+                {showAgeMeta && (m.age_group_name || m.championship_label) ? (
                   <span className="publicClub__muted">
                     {[m.age_group_name, m.championship_label].filter(Boolean).join(" · ")}
                   </span>
+                ) : m.championship_label && !showAgeMeta ? (
+                  <span className="publicClub__muted">{m.championship_label}</span>
                 ) : null}
               </div>
-              {score ? <span className="publicClub__matchScore">{score}</span> : null}
+              {score ? (
+                <span className={`publicClub__matchScore ${tone}`.trim()}>{score}</span>
+              ) : null}
             </li>
           );
         })}
@@ -107,6 +137,7 @@ export default function PublicClubPage() {
   const [slotsBusy, setSlotsBusy] = useState(false);
   const [slotKey, setSlotKey] = useState("");
   const [logoFailed, setLogoFailed] = useState(false);
+  const [ageFilter, setAgeFilter] = useState("all");
   const [form, setForm] = useState({
     child_first_name: "",
     child_last_name: "",
@@ -129,6 +160,7 @@ export default function PublicClubPage() {
         const res = await axiosInstance.get(API_PATHS.PUBLIC_CLUB_PAGE(slug));
         if (!alive) return;
         setPage(res.data);
+        setAgeFilter("all");
       } catch (err) {
         if (!alive) return;
         setError(normalizeError(err, "Страницата не е намерена или не е публична."));
@@ -236,6 +268,35 @@ export default function PublicClubPage() {
   const championships = Array.isArray(season.championships) ? season.championships : [];
   const upcoming = Array.isArray(season.upcoming_matches) ? season.upcoming_matches : [];
   const recent = Array.isArray(season.recent_matches) ? season.recent_matches : [];
+  const ageTabs = buildAgeTabs(championships, upcoming, recent);
+  const filteredUpcoming =
+    ageFilter === "all" ? upcoming : upcoming.filter((m) => matchAgeKey(m) === ageFilter);
+  const filteredRecent =
+    ageFilter === "all" ? recent : recent.filter((m) => matchAgeKey(m) === ageFilter);
+  const selectedStandings =
+    ageFilter === "all"
+      ? []
+      : championships
+          .filter((ch) => String(ch.age_group_name || "").trim() === ageFilter)
+          .flatMap((ch) => {
+            const entries = Array.isArray(ch.entries) ? ch.entries : [];
+            if (!entries.length) {
+              return [
+                {
+                  key: String(ch.championship_id),
+                  label: ch.label,
+                  competition_name: null,
+                  standing: null,
+                },
+              ];
+            }
+            return entries.map((entry) => ({
+              key: `${ch.championship_id}-${entry.competition_id || "st"}`,
+              label: ch.label,
+              competition_name: entry.competition_name || null,
+              standing: entry.standing || null,
+            }));
+          });
   const hasSeason =
     Boolean(season.available) ||
     championships.length > 0 ||
@@ -243,14 +304,7 @@ export default function PublicClubPage() {
     recent.length > 0;
   const hasAbout =
     Boolean(page.about) ||
-    Boolean(page.contact_phone) ||
-    Boolean(page.contact_email) ||
     Boolean(page.contact_name) ||
-    Boolean(page.website_url) ||
-    Boolean(page.facebook_page_url) ||
-    Boolean(page.city) ||
-    Boolean(page.address) ||
-    Boolean(page.hall_address) ||
     coaches.length > 0 ||
     halls.length > 0;
   const logoSrc = resolveStaticUrl(page.logo_url);
@@ -278,131 +332,157 @@ export default function PublicClubPage() {
         </nav>
       </div>
 
-      <header className="publicClub__hero">
-        {logoSrc && !logoFailed ? (
-          <img
-            className="publicClub__logo"
-            src={logoSrc}
-            alt=""
-            onError={() => setLogoFailed(true)}
-          />
-        ) : (
-          <div className="publicClub__logoFallback" aria-hidden>
-            {clubInitials(page.name)}
+      <section className="publicClub__vcard" aria-label="Визитка на клуба">
+        <header className="publicClub__hero">
+          {logoSrc && !logoFailed ? (
+            <img
+              className="publicClub__logo"
+              src={logoSrc}
+              alt=""
+              onError={() => setLogoFailed(true)}
+            />
+          ) : (
+            <div className="publicClub__logoFallback" aria-hidden>
+              {clubInitials(page.name)}
+            </div>
+          )}
+          <div className="publicClub__heroText">
+            <h1>{page.name}</h1>
+            {page.full_name && page.full_name !== page.name ? (
+              <p className="publicClub__fullName">{page.full_name}</p>
+            ) : null}
+            {page.tagline ? <p className="publicClub__tagline">{page.tagline}</p> : null}
+            {placeLine ? <p className="publicClub__metaLine">{placeLine}</p> : null}
           </div>
-        )}
-        <div className="publicClub__heroText">
-          <h1>{page.name}</h1>
-          {page.full_name && page.full_name !== page.name ? (
-            <p className="publicClub__fullName">{page.full_name}</p>
-          ) : null}
-          {page.tagline ? <p className="publicClub__tagline">{page.tagline}</p> : null}
-          {placeLine ? <p className="publicClub__metaLine">{placeLine}</p> : null}
-        </div>
-      </header>
+        </header>
 
-      <div className="publicClub__contactBar">
-        {hallLine ? (
-          <div className="publicClub__contactItem">
-            <span className="publicClub__contactLabel">Зала</span>
-            <span>{hallLine}</span>
-          </div>
-        ) : null}
-        {phone ? (
-          <div className="publicClub__contactItem">
-            <span className="publicClub__contactLabel">Телефон</span>
-            <a href={`tel:${phone.replace(/\s+/g, "")}`}>{phone}</a>
-          </div>
-        ) : null}
-        {email ? (
-          <div className="publicClub__contactItem">
-            <span className="publicClub__contactLabel">Имейл</span>
-            <a href={`mailto:${email}`}>{email}</a>
-          </div>
-        ) : null}
-        {(website || facebook) && (
-          <div className="publicClub__contactActions">
-            {website ? (
-              <a href={website} target="_blank" rel="noreferrer" className="publicClub__extBtn">
-                Уебсайт
-              </a>
-            ) : null}
-            {facebook ? (
-              <a href={facebook} target="_blank" rel="noreferrer" className="publicClub__extBtn">
-                Facebook
-              </a>
-            ) : null}
-          </div>
-        )}
-      </div>
+        <div className="publicClub__contactBar">
+          {hallLine ? (
+            <div className="publicClub__contactItem">
+              <span className="publicClub__contactLabel">Зала</span>
+              <span>{hallLine}</span>
+            </div>
+          ) : null}
+          {phone ? (
+            <div className="publicClub__contactItem">
+              <span className="publicClub__contactLabel">Телефон</span>
+              <a href={`tel:${phone.replace(/\s+/g, "")}`}>{phone}</a>
+            </div>
+          ) : null}
+          {email ? (
+            <div className="publicClub__contactItem">
+              <span className="publicClub__contactLabel">Имейл</span>
+              <a href={`mailto:${email}`}>{email}</a>
+            </div>
+          ) : null}
+          {(website || facebook) && (
+            <div className="publicClub__contactActions">
+              {website ? (
+                <a href={website} target="_blank" rel="noreferrer" className="publicClub__extBtn">
+                  Уебсайт
+                </a>
+              ) : null}
+              {facebook ? (
+                <a href={facebook} target="_blank" rel="noreferrer" className="publicClub__extBtn">
+                  Facebook
+                </a>
+              ) : null}
+            </div>
+          )}
+        </div>
+      </section>
 
       {hasSeason ? (
         <section id="klasirania" className="publicClub__section publicClub__season">
           <h2>Класирания и мачове за сезона</h2>
           <p className="publicClub__sectionLead">
             {season.season
-              ? `Сезон ${season.season}: първенства, позиция в класирането и мачове на клуба.`
+              ? `Сезон ${season.season}: филтрирай по възраст, виж класирането и мачовете.`
               : "Данни от календар и класирания на БФВ."}
           </p>
 
-          {season.error ? (
-            <p className="publicClub__muted">{season.error}</p>
+          {season.error ? <p className="publicClub__muted">{season.error}</p> : null}
+
+          {ageTabs.length ? (
+            <div className="publicClub__ageTabs" role="tablist" aria-label="Възрастови групи">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={ageFilter === "all"}
+                className={`publicClub__ageTab${ageFilter === "all" ? " is-active" : ""}`}
+                onClick={() => setAgeFilter("all")}
+              >
+                Всички
+              </button>
+              {ageTabs.map((tab) => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={ageFilter === tab.key}
+                  className={`publicClub__ageTab${ageFilter === tab.key ? " is-active" : ""}`}
+                  onClick={() => setAgeFilter(tab.key)}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
           ) : null}
 
-          {championships.length ? (
-            <div className="publicClub__champGrid">
-              {championships.map((ch) => {
-                const entries = Array.isArray(ch.entries) ? ch.entries : [];
+          {ageFilter !== "all" && selectedStandings.length ? (
+            <div className="publicClub__standStack">
+              {selectedStandings.map((row) => {
+                const st = row.standing;
                 return (
-                  <article key={String(ch.championship_id)} className="publicClub__champCard">
-                    <strong>{ch.label}</strong>
-                    {ch.age_group_name ? (
-                      <span className="publicClub__muted">{ch.age_group_name}</span>
-                    ) : null}
-                    {entries.length ? (
-                      <ul className="publicClub__champEntries">
-                        {entries.map((entry) => {
-                          const st = entry.standing || {};
-                          return (
-                            <li key={`${ch.championship_id}-${entry.competition_id || st.rank}`}>
-                              <span>
-                                {entry.competition_name ? `${entry.competition_name}: ` : ""}
-                                {st.rank != null ? (
-                                  <>
-                                    <strong>#{st.rank}</strong>
-                                    {` · ${st.won ?? 0}П / ${st.lost ?? 0}З · ${st.points ?? 0} т.`}
-                                  </>
-                                ) : (
-                                  "Участие"
-                                )}
-                              </span>
-                            </li>
-                          );
-                        })}
-                      </ul>
+                  <div key={row.key} className="publicClub__standStrip">
+                    <div className="publicClub__standTitle">
+                      <strong>{row.label}</strong>
+                      {row.competition_name ? (
+                        <span className="publicClub__muted">{row.competition_name}</span>
+                      ) : null}
+                    </div>
+                    {st ? (
+                      <div className="publicClub__standStats">
+                        <div className="publicClub__standStat">
+                          <span>Място</span>
+                          <strong>#{st.rank ?? "-"}</strong>
+                        </div>
+                        <div className="publicClub__standStat">
+                          <span>Мачове</span>
+                          <strong>{st.played ?? 0}</strong>
+                        </div>
+                        <div className="publicClub__standStat">
+                          <span>Победи</span>
+                          <strong>{st.won ?? 0}</strong>
+                        </div>
+                        <div className="publicClub__standStat">
+                          <span>Точки</span>
+                          <strong>{st.points ?? 0}</strong>
+                        </div>
+                      </div>
                     ) : (
-                      <p className="publicClub__muted" style={{ margin: "8px 0 0" }}>
-                        Участие в първенството (няма таблично класиране).
+                      <p className="publicClub__muted" style={{ margin: 0 }}>
+                        Няма таблично класиране за тази група.
                       </p>
                     )}
-                  </article>
+                  </div>
                 );
               })}
             </div>
-          ) : !season.error ? (
-            <p className="publicClub__muted">Няма намерени първенства за този клуб в текущия сезон.</p>
           ) : null}
 
           <div className="publicClub__matchGrid">
             <MatchList
-              title="Предстоящи мачове"
-              items={upcoming}
-              emptyText="Няма насрочени предстоящи мачове."
+              title="Предстоящи срещи"
+              items={filteredUpcoming}
+              emptyText="Няма насрочени предстоящи срещи за избраната група."
+              showAgeMeta={ageFilter === "all"}
             />
             <MatchList
-              title="Последни мачове"
-              items={recent}
-              emptyText="Няма записани скорошни резултати."
+              title="Последни резултати"
+              items={filteredRecent}
+              emptyText="Няма скорошни резултати за избраната група."
+              showAgeMeta={ageFilter === "all"}
             />
           </div>
         </section>
@@ -594,54 +674,16 @@ export default function PublicClubPage() {
           {page.about ? <p className="publicClub__aboutText">{page.about}</p> : null}
 
           <div className="publicClub__aboutGrid">
-            <div className="publicClub__card">
-              <strong>Контакти</strong>
-              {placeLine || hallLine ? (
-                <div className="publicClub__muted" style={{ marginTop: 8 }}>
-                  {[placeLine, hallLine].filter(Boolean).join(" · ")}
-                </div>
-              ) : null}
-              {page.contact_name || phone ? (
+            {page.contact_name ? (
+              <div className="publicClub__card">
+                <strong>Председател</strong>
                 <ul className="publicClub__coachList">
                   <li>
-                    {page.contact_name ? (
-                      <span className="publicClub__coachName">{page.contact_name}</span>
-                    ) : null}
-                    <span className="publicClub__muted">
-                      Председател
-                      {phone ? ` · ${phone}` : ""}
-                    </span>
+                    <span className="publicClub__coachName">{page.contact_name}</span>
                   </li>
                 </ul>
-              ) : (
-                <div className="publicClub__muted" style={{ marginTop: 8 }}>
-                  —
-                </div>
-              )}
-              {email ? (
-                <div className="publicClub__muted" style={{ marginTop: 8 }}>
-                  Имейл: {email}
-                </div>
-              ) : null}
-              {(website || facebook) && (
-                <div className="publicClub__actions">
-                  {website ? (
-                    <a href={website} target="_blank" rel="noreferrer">
-                      <Button type="button" size="sm" variant="secondary">
-                        Уебсайт
-                      </Button>
-                    </a>
-                  ) : null}
-                  {facebook ? (
-                    <a href={facebook} target="_blank" rel="noreferrer">
-                      <Button type="button" size="sm" variant="secondary">
-                        Facebook
-                      </Button>
-                    </a>
-                  ) : null}
-                </div>
-              )}
-            </div>
+              </div>
+            ) : null}
 
             {coaches.length ? (
               <div className="publicClub__card">
@@ -673,9 +715,9 @@ export default function PublicClubPage() {
                           href={h.google_maps_url}
                           target="_blank"
                           rel="noreferrer"
-                          className="publicClub__mapsLink"
+                          className="publicClub__mapsBtn"
                         >
-                          Карта
+                          <span aria-hidden>📍</span> Отвори в Google Maps
                         </a>
                       ) : null}
                     </li>
