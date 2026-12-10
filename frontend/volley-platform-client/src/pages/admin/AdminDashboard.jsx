@@ -1,6 +1,5 @@
 // src/pages/admin/AdminDashboard.jsx
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 import axiosInstance from "../../utils/apiClient";
 import { API_PATHS } from "../../utils/apiPaths";
 import { AdminHero, AdminSection, AdminStatCard, Button, Card, EmptyState } from "../../components/ui";
@@ -31,17 +30,6 @@ export default function AdminDashboard() {
   useEffect(() => {
     loadDashboard();
   }, []);
-
-  const links = [
-    { to: "/admin/pilot-requests", label: "Пилотни заявки (от /pilot/)" },
-    { to: "/admin/coaches", label: "Треньори (създаване)" },
-    { to: "/admin/drills", label: "Всички упражнения (редакция / изтриване)" },
-    { to: "/admin/pending", label: "Упражнения за одобрение" },
-    { to: "/admin/articles", label: "Всички статии (редакция / изтриване)" },
-    { to: "/admin/articles/pending", label: "Статии за одобрение" },
-    { to: "/admin/clubs", label: "Клубове" },
-    { to: "/admin/national-library", label: "Национална библиотека (БФВ)" },
-  ];
 
   return (
     <div className="uiPage adminTheme">
@@ -197,18 +185,6 @@ export default function AdminDashboard() {
           )}
         </Card>
       </div>
-      </AdminSection>
-
-      <AdminSection title="Бързи връзки">
-      <Card>
-        <div style={{ display: "grid", gap: 8 }}>
-          {links.map((item) => (
-            <Button key={item.to} as={Link} to={item.to} variant="primary">
-              {item.label}
-            </Button>
-          ))}
-        </div>
-      </Card>
       </AdminSection>
     </div>
   );

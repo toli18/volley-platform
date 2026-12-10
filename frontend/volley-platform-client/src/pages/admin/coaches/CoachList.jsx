@@ -2,7 +2,16 @@ import { useEffect, useMemo, useState } from "react";
 import { apiClient } from "../../../utils/apiClient";
 import { API_PATHS } from "../../../utils/apiPaths";
 import { Link } from "react-router-dom";
-import { AdminActionsRow, AdminHero, AdminSection, Button, Card, EmptyState, Input } from "../../../components/ui";
+import {
+  AdminActionsRow,
+  AdminHero,
+  AdminSection,
+  Button,
+  Card,
+  EmptyState,
+  Input,
+  SearchField,
+} from "../../../components/ui";
 import { useToast } from "../../../components/ToastProvider";
 
 export default function CoachList() {
@@ -12,6 +21,7 @@ export default function CoachList() {
   const [error, setError] = useState("");
   const [q, setQ] = useState("");
   const [clubFilter, setClubFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("all");
   const [editCoach, setEditCoach] = useState(null);
   const [editForm, setEditForm] = useState({ name: "", email: "", club_id: "" });
   const [editSaving, setEditSaving] = useState(false);
@@ -48,16 +58,21 @@ export default function CoachList() {
     const qq = q.trim().toLowerCase();
     return (coaches || [])
       .filter((c) => {
-        if (!qq) return true;
-        const clubName = c?.club_id ? clubMap.get(Number(c.club_id))?.name || "" : "";
-        const hay = `${c?.name || ""} ${c?.email || ""} ${clubName}`.toLowerCase();
-        return hay.includes(qq);
+        if (statusFilter === "head" && c?.role !== "club_head_coach") return false;
+        if (statusFilter === "coach" && c?.role === "club_head_coach") return false;
+        return true;
       })
       .filter((c) => {
         if (clubFilter === "all") return true;
         return String(c?.club_id || "") === clubFilter;
+      })
+      .filter((c) => {
+        if (!qq) return true;
+        const clubName = c?.club_id ? clubMap.get(Number(c.club_id))?.name || "" : "";
+        const hay = `${c?.name || ""} ${c?.email || ""} ${c?.phone || ""} ${clubName}`.toLowerCase();
+        return hay.includes(qq);
       });
-  }, [coaches, q, clubFilter, clubMap]);
+  }, [coaches, q, clubFilter, statusFilter, clubMap]);
 
   const reload = async () => {
     const [coachesData, clubsData] = await Promise.all([
@@ -134,34 +149,38 @@ export default function CoachList() {
 
   return (
     <div className="uiPage adminTheme">
-      <AdminHero title="👤 Управление на треньори" subtitle="Преглед, филтър и бърза редакция на треньорски профили." />
+      <AdminHero
+        title="Управление на треньори"
+        subtitle="Преглед, филтър и бърза редакция на треньорски профили."
+        actions={
+          <Button as={Link} to="/admin/coaches/new" variant="secondary" size="sm">
+            + Нов треньор
+          </Button>
+        }
+      />
 
-      <AdminSection title="Действия и филтри" subtitle="Създай нов треньор или филтрирай текущия списък.">
-      <AdminActionsRow>
-        <Button
-          as={Link}
-          to="/admin/coaches/new"
-          variant="secondary"
-          size="sm"
-        >
-          ➕ Create Coach
-        </Button>
-      </AdminActionsRow>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 10 }}>
-        <Input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="Търси по име, email, клуб…"
-        />
-        <Input as="select" value={clubFilter} onChange={(e) => setClubFilter(e.target.value)}>
-          <option value="all">Всички клубове</option>
-          {clubs.map((c) => (
-            <option key={c.id} value={String(c.id)}>
-              {c.name}
-            </option>
-          ))}
-        </Input>
-      </div>
+      <AdminSection title="Филтри" subtitle="Търси и филтрирай текущия списък.">
+        <div className="adminListFilters">
+          <SearchField
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Търси по име, email, телефон, клуб…"
+            aria-label="Търсене на треньори"
+          />
+          <Input as="select" label="Клуб" value={clubFilter} onChange={(e) => setClubFilter(e.target.value)}>
+            <option value="all">Всички клубове</option>
+            {clubs.map((c) => (
+              <option key={c.id} value={String(c.id)}>
+                {c.name}
+              </option>
+            ))}
+          </Input>
+          <Input as="select" label="Статус" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+            <option value="all">Всички статуси</option>
+            <option value="coach">Треньор</option>
+            <option value="head">Главен треньор</option>
+          </Input>
+        </div>
       </AdminSection>
 
       {loading && <p>Зареждане…</p>}
@@ -173,53 +192,63 @@ export default function CoachList() {
 
       {!loading && !error && filtered.length > 0 && (
         <AdminSection title={`Треньори (${filtered.length})`}>
-        <div style={{ display: "grid", gap: 8 }}>
-          {filtered.map((c) => {
-            const club = c?.club_id ? clubMap.get(Number(c.club_id)) : null;
-            return (
-              <Card key={c.id}>
-                <div style={{ fontWeight: 900 }}>{c.name || "Треньор"}</div>
-                <div style={{ fontSize: 13, color: "#415472" }}>{c.email}</div>
-                <div style={{ marginTop: 4, fontSize: 13 }}>
-                  <b>Клуб:</b> {club?.name || (c.club_id ? `ID ${c.club_id}` : "Не е зададен")}
-                </div>
-                <div style={{ marginTop: 4, fontSize: 12 }}>
-                  <span className={`uiBadge ${c.role === "club_head_coach" ? "uiBadge--info" : "uiBadge--secondary"}`}>
-                    {c.role === "club_head_coach" ? "Главен треньор" : "Треньор"}
-                  </span>
-                  {c.sek_link_status === "self" ? (
-                    <span className="uiBadge uiBadge--success" style={{ marginLeft: 6 }} title={c.bvf_coach_name || ""}>
-                      СЕК · {c.bvf_coach_name || `#${c.bvf_coach_id}`}
+          <div style={{ display: "grid", gap: 8 }}>
+            {filtered.map((c) => {
+              const club = c?.club_id ? clubMap.get(Number(c.club_id)) : null;
+              return (
+                <Card key={c.id}>
+                  <div style={{ fontWeight: 900 }}>{c.name || "Треньор"}</div>
+                  <div style={{ fontSize: 13, color: "#415472" }}>{c.email}</div>
+                  {c.phone ? (
+                    <div style={{ marginTop: 2, fontSize: 13, color: "#415472" }}>{c.phone}</div>
+                  ) : null}
+                  <div style={{ marginTop: 4, fontSize: 13 }}>
+                    <b>Клуб:</b> {club?.name || (c.club_id ? `ID ${c.club_id}` : "Не е зададен")}
+                  </div>
+                  <div style={{ marginTop: 4, fontSize: 12 }}>
+                    <span className={`uiBadge ${c.role === "club_head_coach" ? "uiBadge--info" : "uiBadge--secondary"}`}>
+                      {c.role === "club_head_coach" ? "Главен треньор" : "Треньор"}
                     </span>
-                  ) : c.sek_link_status === "proxy" ? (
-                    <span className="uiBadge uiBadge--warning" style={{ marginLeft: 6 }} title={c.bvf_first_coach_proxy_name || ""}>
-                      СЕК прокси · {c.bvf_first_coach_proxy_name || `#${c.bvf_first_coach_proxy_id}`}
-                    </span>
-                  ) : club?.bvf_default_first_coach_id ? (
-                    <span className="uiBadge uiBadge--secondary" style={{ marginLeft: 6 }} title={club.bvf_default_first_coach_name || ""}>
-                      СЕК · клубен default
-                    </span>
-                  ) : (
-                    <span className="uiBadge uiBadge--secondary" style={{ marginLeft: 6 }}>
-                      Без СЕК
-                    </span>
-                  )}
-                </div>
-                <div style={{ marginTop: 2, fontSize: 12, color: "#5f708c" }}>
-                  {club?.city ? `${club.city}, ` : ""}{club?.country || ""}
-                </div>
-                <AdminActionsRow>
-                  <Button as={Link} to={`/admin/coaches/${c.id}`} variant="secondary" size="sm">
-                    Пълен преглед/редакция
-                  </Button>
-                  <Button onClick={() => assignHeadCoach(c)} variant="primary" size="sm">Направи главен</Button>
-                  <Button onClick={() => openEditModal(c)} variant="ghost" size="sm">Редакция</Button>
-                  <Button onClick={() => onDeleteCoach(c)} variant="danger" size="sm">Изтрий</Button>
-                </AdminActionsRow>
-              </Card>
-            );
-          })}
-        </div>
+                    {c.sek_link_status === "self" ? (
+                      <span className="uiBadge uiBadge--success" style={{ marginLeft: 6 }} title={c.bvf_coach_name || ""}>
+                        СЕК · {c.bvf_coach_name || `#${c.bvf_coach_id}`}
+                      </span>
+                    ) : c.sek_link_status === "proxy" ? (
+                      <span className="uiBadge uiBadge--warning" style={{ marginLeft: 6 }} title={c.bvf_first_coach_proxy_name || ""}>
+                        СЕК прокси · {c.bvf_first_coach_proxy_name || `#${c.bvf_first_coach_proxy_id}`}
+                      </span>
+                    ) : club?.bvf_default_first_coach_id ? (
+                      <span className="uiBadge uiBadge--secondary" style={{ marginLeft: 6 }} title={club.bvf_default_first_coach_name || ""}>
+                        СЕК · клубен default
+                      </span>
+                    ) : (
+                      <span className="uiBadge uiBadge--secondary" style={{ marginLeft: 6 }}>
+                        Без СЕК
+                      </span>
+                    )}
+                  </div>
+                  <div style={{ marginTop: 2, fontSize: 12, color: "#5f708c" }}>
+                    {club?.city ? `${club.city}, ` : ""}
+                    {club?.country || ""}
+                  </div>
+                  <AdminActionsRow>
+                    <Button as={Link} to={`/admin/coaches/${c.id}`} variant="secondary" size="sm">
+                      Пълен преглед/редакция
+                    </Button>
+                    <Button onClick={() => assignHeadCoach(c)} variant="primary" size="sm">
+                      Направи главен
+                    </Button>
+                    <Button onClick={() => openEditModal(c)} variant="ghost" size="sm">
+                      Редакция
+                    </Button>
+                    <Button onClick={() => onDeleteCoach(c)} variant="danger" size="sm">
+                      Изтрий
+                    </Button>
+                  </AdminActionsRow>
+                </Card>
+              );
+            })}
+          </div>
         </AdminSection>
       )}
 
@@ -244,10 +273,7 @@ export default function CoachList() {
             <div style={{ display: "grid", gap: 10 }}>
               <label>
                 <div style={{ fontWeight: 700, marginBottom: 4 }}>Име</div>
-                <Input
-                  value={editForm.name}
-                  onChange={(e) => setEditForm((p) => ({ ...p, name: e.target.value }))}
-                />
+                <Input value={editForm.name} onChange={(e) => setEditForm((p) => ({ ...p, name: e.target.value }))} />
               </label>
               <label>
                 <div style={{ fontWeight: 700, marginBottom: 4 }}>Email</div>
@@ -274,7 +300,9 @@ export default function CoachList() {
               </label>
             </div>
             <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 12 }}>
-              <Button onClick={() => setEditCoach(null)} disabled={editSaving} variant="secondary">Отказ</Button>
+              <Button onClick={() => setEditCoach(null)} disabled={editSaving} variant="secondary">
+                Отказ
+              </Button>
               <Button onClick={onSaveEditCoach} disabled={editSaving}>
                 {editSaving ? "Запис..." : "Запази"}
               </Button>

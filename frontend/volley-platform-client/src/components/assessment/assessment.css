@@ -81,6 +81,10 @@
   min-width: 140px;
   box-shadow: 1px 0 0 #e5e7eb;
 }
+.assessGrid thead .assessStickyCol {
+  background: #fff;
+  z-index: 3;
+}
 .assessTestCol {
   vertical-align: bottom;
 }

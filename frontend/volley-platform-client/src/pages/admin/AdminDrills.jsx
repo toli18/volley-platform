@@ -1,9 +1,21 @@
 // src/pages/admin/AdminDrills.jsx
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import axiosInstance from "../../utils/apiClient";
 import { API_PATHS } from "../../utils/apiPaths";
-import { AdminHero, Button, EmptyState, Input, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../components/ui";
+import {
+  AdminHero,
+  Button,
+  EmptyState,
+  Input,
+  SearchField,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "../../components/ui";
 import { useToast } from "../../components/ToastProvider";
 
 const normalizeFastApiError = (err) => {
@@ -14,9 +26,37 @@ const normalizeFastApiError = (err) => {
   return "Грешка при заявката";
 };
 
+const FALLBACK_CATEGORIES = [
+  "Техническа подготовка",
+  "Тактическа подготовка",
+  "Физическа подготовка",
+  "Загрявка",
+  "Игра",
+  "Комбинации",
+  "Защита",
+  "Блокада",
+  "Сервис",
+  "Посрещане",
+  "Нападение",
+  "Разпределяне",
+  "Преход",
+  "Друго",
+];
+
+const FALLBACK_LEVELS = ["Начинаещи", "Средно ниво", "Напреднали", "Всички нива"];
+
+const STATUS_OPTIONS = [
+  { value: "approved", label: "Одобрено" },
+  { value: "pending", label: "Чака одобрение" },
+  { value: "rejected", label: "Отказано" },
+];
+
 export default function AdminDrills() {
   const [drills, setDrills] = useState([]);
   const [query, setQuery] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("");
+  const [levelFilter, setLevelFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const toast = useToast();
@@ -26,7 +66,6 @@ export default function AdminDrills() {
       setLoading(true);
       setError("");
 
-      // при теб работи /drills/drills
       let res;
       try {
         res = await axiosInstance.get(API_PATHS.DRILLS_LIST_ALIAS);
@@ -52,7 +91,6 @@ export default function AdminDrills() {
 
     try {
       await axiosInstance.delete(API_PATHS.DRILL_DELETE(id));
-      // рефреш на листа
       await fetchDrills();
       toast.success("Упражнението е изтрито успешно.");
     } catch (e) {
@@ -60,22 +98,29 @@ export default function AdminDrills() {
     }
   };
 
-  const normalizedQuery = query.trim().toLowerCase();
-  const filteredDrills = drills.filter((d) => {
-    if (!normalizedQuery) return true;
-    const haystack = [
-      d.id,
-      d.title,
-      d.name,
-      d.description,
-      d.status,
-      d.category,
-      d.level,
-    ]
-      .map((value) => String(value || "").toLowerCase())
-      .join(" ");
-    return haystack.includes(normalizedQuery);
-  });
+  const categoryOptions = useMemo(() => {
+    const fromData = drills.map((d) => d.category).filter(Boolean);
+    return Array.from(new Set([...FALLBACK_CATEGORIES, ...fromData])).sort();
+  }, [drills]);
+
+  const levelOptions = useMemo(() => {
+    const fromData = drills.map((d) => d.level).filter(Boolean);
+    return Array.from(new Set([...FALLBACK_LEVELS, ...fromData])).sort();
+  }, [drills]);
+
+  const filteredDrills = useMemo(() => {
+    const normalizedQuery = query.trim().toLowerCase();
+    return drills.filter((d) => {
+      if (categoryFilter && String(d.category || "") !== categoryFilter) return false;
+      if (levelFilter && String(d.level || "") !== levelFilter) return false;
+      if (statusFilter && String(d.status || "").toLowerCase() !== statusFilter) return false;
+      if (!normalizedQuery) return true;
+      const haystack = [d.id, d.title, d.name, d.description, d.status, d.category, d.level]
+        .map((value) => String(value || "").toLowerCase())
+        .join(" ");
+      return haystack.includes(normalizedQuery);
+    });
+  }, [drills, query, categoryFilter, levelFilter, statusFilter]);
 
   const getStatusMeta = (status) => {
     const normalized = String(status || "").toLowerCase();
@@ -88,17 +133,51 @@ export default function AdminDrills() {
   return (
     <div className="uiPage adminTheme">
       <AdminHero
-        title="📋 Admin: Всички упражнения"
+        title="Всички упражнения"
         subtitle="Пълен каталог за админ преглед, редакция и изтриване."
-        actions={<Button onClick={fetchDrills} variant="secondary" size="sm">🔄 Рефреш</Button>}
+        actions={
+          <Button onClick={fetchDrills} variant="secondary" size="sm">
+            Обнови
+          </Button>
+        }
       />
 
-      <div style={{ marginBottom: 10 }}>
-        <Input
-          placeholder="Търси по ID, заглавие, описание, статус, категория..."
+      <div className="adminListFilters">
+        <SearchField
+          placeholder="Търси по ID, заглавие, описание..."
           value={query}
           onChange={(e) => setQuery(e.target.value)}
+          aria-label="Търсене на упражнения"
         />
+        <Input
+          as="select"
+          label="Категория"
+          value={categoryFilter}
+          onChange={(e) => setCategoryFilter(e.target.value)}
+        >
+          <option value="">Всички категории</option>
+          {categoryOptions.map((c) => (
+            <option key={c} value={c}>
+              {c}
+            </option>
+          ))}
+        </Input>
+        <Input as="select" label="Ниво" value={levelFilter} onChange={(e) => setLevelFilter(e.target.value)}>
+          <option value="">Всички нива</option>
+          {levelOptions.map((lv) => (
+            <option key={lv} value={lv}>
+              {lv}
+            </option>
+          ))}
+        </Input>
+        <Input as="select" label="Статус" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+          <option value="">Всички статуси</option>
+          {STATUS_OPTIONS.map((s) => (
+            <option key={s.value} value={s.value}>
+              {s.label}
+            </option>
+          ))}
+        </Input>
       </div>
 
       {loading && <p>Зареждане...</p>}
@@ -108,7 +187,11 @@ export default function AdminDrills() {
       {!loading && !error && filteredDrills.length === 0 && (
         <EmptyState
           title={drills.length === 0 ? "Няма упражнения" : "Няма резултати"}
-          description={drills.length === 0 ? "Няма налични записи за админ преглед." : "Промени текста в търсачката и опитай отново."}
+          description={
+            drills.length === 0
+              ? "Няма налични записи за админ преглед."
+              : "Промени филтрите или търсенето и опитай отново."
+          }
         />
       )}
 
@@ -127,28 +210,32 @@ export default function AdminDrills() {
             {filteredDrills.map((d) => {
               const statusMeta = getStatusMeta(d.status);
               return (
-              <TableRow key={d.id}>
-                <TableCell>{d.id}</TableCell>
-                <TableCell>{d.title || d.name || "няма име"}</TableCell>
-                <TableCell>{d.description || "няма описание"}</TableCell>
-                <TableCell>
-                  <span className={statusMeta.className}>{statusMeta.label}</span>
-                </TableCell>
-                <TableCell>
-                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                    <Button as={Link} to={`/drills/${d.id}`} variant="secondary" size="sm">
-                      Преглед
-                    </Button>
-                    <Button as={Link} to={`/admin/drills/${d.id}/edit`} variant="ghost" size="sm">
-                      Редакция
-                    </Button>
-                    <Button onClick={() => deleteDrill(d.id)} variant="danger" size="sm">
-                      Изтрий
-                    </Button>
-                  </div>
-                </TableCell>
-              </TableRow>
-            );
+                <TableRow key={d.id}>
+                  <TableCell>{d.id}</TableCell>
+                  <TableCell>{d.title || d.name || "няма име"}</TableCell>
+                  <TableCell>
+                    <div className="adminClamp2" title={d.description || ""}>
+                      {d.description || "няма описание"}
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <span className={statusMeta.className}>{statusMeta.label}</span>
+                  </TableCell>
+                  <TableCell>
+                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                      <Button as={Link} to={`/drills/${d.id}`} variant="secondary" size="sm">
+                        Преглед
+                      </Button>
+                      <Button as={Link} to={`/admin/drills/${d.id}/edit`} variant="ghost" size="sm">
+                        Редакция
+                      </Button>
+                      <Button onClick={() => deleteDrill(d.id)} variant="danger" size="sm">
+                        Изтрий
+                      </Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              );
             })}
           </TableBody>
         </Table>

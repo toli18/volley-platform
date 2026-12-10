@@ -9,7 +9,18 @@ import { normalizeError } from "../../utils/normalizeError";
 import "../../components/assessment/assessment.css";
 
 const GENDER_LABELS = { male: "Момчета", female: "Момичета" };
-const AGE_BANDS = ["U8", "U9", "U10", "U11", "U12", "U13", "U14", "U15", "U16", "U17", "U18", "U19"];
+const COVERAGE_THRESHOLD = 25;
+const U14_PLUS = new Set(["U14", "U15", "U16", "U17", "U18", "U19"]);
+
+const AGE_TABS = [
+  { id: "", label: "Всички" },
+  { id: "U9", label: "U9" },
+  { id: "U10", label: "U10" },
+  { id: "U11", label: "U11" },
+  { id: "U12", label: "U12" },
+  { id: "U13", label: "U13" },
+  { id: "U14+", label: "U14+" },
+];
 
 const CONFIDENCE = {
   high: { label: "Високо", cls: "uiBadge--success" },
@@ -20,6 +31,12 @@ const CONFIDENCE = {
 
 const fmtNum = (v, digits = 1) =>
   v == null || Number.isNaN(Number(v)) ? "—" : Number(v).toFixed(digits);
+
+function csvEscape(value) {
+  const s = value == null ? "" : String(value);
+  if (/[",\n\r]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+  return s;
+}
 
 export default function NationalNormMachine() {
   const toast = useToast();
@@ -54,7 +71,7 @@ export default function NationalNormMachine() {
       setError("");
       const params = {};
       if (gender) params.gender = gender;
-      if (ageBand) params.age_band = ageBand;
+      if (ageBand && ageBand !== "U14+") params.age_band = ageBand;
       if (testCode) params.test_code = testCode;
       const res = await axiosInstance.get(API_PATHS.ASSESSMENT_NATIONAL_NORMS, { params });
       setData(res.data || { cells: [] });
@@ -118,7 +135,7 @@ export default function NationalNormMachine() {
     try {
       const params = {};
       if (gender) params.gender = gender;
-      if (ageBand) params.age_band = ageBand;
+      if (ageBand && ageBand !== "U14+") params.age_band = ageBand;
       if (testCode) params.test_code = testCode;
       const res = await axiosInstance.post(API_PATHS.ASSESSMENT_NATIONAL_NORMS_RECOMPUTE, null, { params });
       setData(res.data || { cells: [] });
@@ -130,16 +147,85 @@ export default function NationalNormMachine() {
     }
   };
 
-  const cells = data.cells || [];
   const minTrust = data.min_trust_sample ?? 20;
 
+  const cells = useMemo(() => {
+    const list = Array.isArray(data.cells) ? data.cells : [];
+    if (ageBand === "U14+") return list.filter((c) => U14_PLUS.has(c.age_band));
+    return list;
+  }, [data.cells, ageBand]);
+
   const scoreableTests = useMemo(
-    () =>
-      battery.filter(
-        (t) => t.category !== "anthropometry" && t.direction !== "context"
-      ),
+    () => battery.filter((t) => t.category !== "anthropometry" && t.direction !== "context"),
     [battery]
   );
+
+  const exportCsv = () => {
+    if (!cells.length) {
+      toast.error("Няма данни за експорт с текущите филтри.");
+      return;
+    }
+    const headers = [
+      "test_code",
+      "test_name",
+      "unit",
+      "age_band",
+      "gender",
+      "n",
+      "mean",
+      "std",
+      "p20",
+      "p40",
+      "p60",
+      "p80",
+      "regions_count",
+      "clubs_count",
+      "confidence",
+      "is_approved",
+      "trust_ready",
+      "mean_score_2022",
+      "mean_label_2022",
+    ];
+    const lines = [headers.join(",")];
+    for (const c of cells) {
+      lines.push(
+        [
+          c.test_code,
+          c.test_name,
+          c.unit,
+          c.age_band,
+          c.gender,
+          c.n,
+          c.mean,
+          c.std,
+          c.p20,
+          c.p40,
+          c.p60,
+          c.p80,
+          c.regions_count,
+          c.clubs_count,
+          c.confidence,
+          c.is_approved,
+          c.trust_ready,
+          c.mean_score_2022,
+          c.mean_label_2022,
+        ]
+          .map(csvEscape)
+          .join(",")
+      );
+    }
+    const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const stamp = new Date().toISOString().slice(0, 10);
+    a.href = url;
+    a.download = `national-norms-${ageBand || "all"}-${stamp}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    toast.success(`Експортирани ${cells.length} реда.`);
+  };
 
   return (
     <div className="uiPage adminTheme">
@@ -147,11 +233,34 @@ export default function NationalNormMachine() {
         title="Машина за национални норми"
         subtitle="Живата българска летва по възраст и пол — до стандарт 2022. Одобрената норма става официална основа за оценката."
         actions={
-          <Button variant="secondary" onClick={recompute} disabled={busyKey === "__recompute__"}>
-            {busyKey === "__recompute__" ? "Преизчислява…" : "Преизчисли"}
-          </Button>
+          <>
+            <Button variant="secondary" onClick={exportCsv} disabled={!cells.length || loading}>
+              Експорт CSV
+            </Button>
+            <Button variant="secondary" onClick={recompute} disabled={busyKey === "__recompute__"}>
+              {busyKey === "__recompute__" ? "Преизчислява…" : "Преизчисли"}
+            </Button>
+          </>
         }
       />
+
+      <div className="adminFilterTabs" role="tablist" aria-label="Възрастова група">
+        {AGE_TABS.map((tab) => {
+          const active = ageBand === tab.id;
+          return (
+            <button
+              key={tab.id || "all"}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              className={`adminFilterTab${active ? " is-active" : ""}`}
+              onClick={() => setAgeBand(tab.id)}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
 
       <AdminSection title="Филтри">
         <div className="assessToolbar">
@@ -161,17 +270,6 @@ export default function NationalNormMachine() {
               <option value="">Всички</option>
               <option value="female">Момичета</option>
               <option value="male">Момчета</option>
-            </select>
-          </label>
-          <label className="assessField">
-            <span>Възраст</span>
-            <select value={ageBand} onChange={(e) => setAgeBand(e.target.value)}>
-              <option value="">Всички</option>
-              {AGE_BANDS.map((b) => (
-                <option key={b} value={b}>
-                  {b}
-                </option>
-              ))}
             </select>
           </label>
           <label className="assessField">
@@ -221,6 +319,10 @@ export default function NationalNormMachine() {
                   const conf = CONFIDENCE[c.confidence] || null;
                   const participation =
                     c.eligible_athletes > 0 ? Math.round((c.n / c.eligible_athletes) * 100) : null;
+                  const coveragePct = Math.max(
+                    0,
+                    Math.min(100, Math.round((Number(c.n || 0) / COVERAGE_THRESHOLD) * 100))
+                  );
                   return (
                     <tr key={key}>
                       <th className="assessStickyCol assessAthleteName" title={c.test_name}>
@@ -243,12 +345,25 @@ export default function NationalNormMachine() {
                       <td className="rawUnit">
                         {fmtNum(c.p20)} · {fmtNum(c.p40)} · {fmtNum(c.p60)} · {fmtNum(c.p80)}
                       </td>
-                      <td className="rawUnit">
-                        {c.regions_count} рег. · {c.clubs_count} клуба
-                      </td>
                       <td>
-                        {conf ? <span className={`uiBadge ${conf.cls}`}>{conf.label}</span> : "—"}
+                        <div className="adminCoverageBar" title={`${c.n || 0} / ${COVERAGE_THRESHOLD} деца`}>
+                          <div className="adminCoverageBarTrack">
+                            <div
+                              className={`adminCoverageBarFill${coveragePct >= 100 ? " is-full" : ""}`}
+                              style={{ width: `${coveragePct}%` }}
+                            />
+                          </div>
+                          <div className="adminCoverageBarMeta">
+                            <span>
+                              {c.n || 0}/{COVERAGE_THRESHOLD}
+                            </span>
+                            <span className="rawUnit">
+                              {c.regions_count} рег. · {c.clubs_count} кл.
+                            </span>
+                          </div>
+                        </div>
                       </td>
+                      <td>{conf ? <span className={`uiBadge ${conf.cls}`}>{conf.label}</span> : "—"}</td>
                       <td>
                         {c.has_2022 && c.mean_score_2022 != null ? (
                           <span title="Къде ляга нашето средно по скалата на 2022">
@@ -269,11 +384,7 @@ export default function NationalNormMachine() {
                       </td>
                       <td>
                         {c.is_approved ? (
-                          <Button
-                            variant="secondary"
-                            disabled={busyKey === key}
-                            onClick={() => revoke(c)}
-                          >
+                          <Button variant="secondary" disabled={busyKey === key} onClick={() => revoke(c)}>
                             Оттегли
                           </Button>
                         ) : (
@@ -300,8 +411,7 @@ export default function NationalNormMachine() {
           <p className="assessMuted rawLegend">
             „Жива норма" е българската летва от реалните резултати (последна стойност на дете). Светва от{" "}
             {data.min_display_sample} деца (индикативно); става официална основа от {minTrust} деца, и то само
-            след одобрение тук. „Спрямо 2022" показва къде ляга нашето средно по скалата на стандарта 2022 —
-            двата стандарта остават един до друг.
+            след одобрение тук. Покритието показва напредък към прага от {COVERAGE_THRESHOLD} деца.
           </p>
         </Card>
       )}

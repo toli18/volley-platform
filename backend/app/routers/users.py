@@ -52,6 +52,7 @@ def _coach_out(user: User) -> dict:
         "name": user.name,
         "role": _role_value(user.role),
         "club_id": user.club_id,
+        "phone": getattr(user, "phone", None),
         "created_at": user.created_at,
         **coach_public_sek_fields(user),
     }

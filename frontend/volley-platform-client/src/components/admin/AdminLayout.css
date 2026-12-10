@@ -1,0 +1,301 @@
+.adminLayout {
+  display: flex;
+  align-items: stretch;
+  min-height: calc(100dvh - 72px);
+  width: 100%;
+}
+
+.adminLayoutSidebar {
+  display: none;
+  width: 250px;
+  flex: 0 0 250px;
+  position: sticky;
+  top: 72px;
+  align-self: flex-start;
+  max-height: calc(100dvh - 72px);
+  overflow: auto;
+  background: #0f2a24;
+  color: #e8f5ef;
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 14px 12px 20px;
+  box-sizing: border-box;
+}
+
+.adminLayoutSidebarHead {
+  display: grid;
+  gap: 2px;
+  margin-bottom: 14px;
+  padding: 4px 8px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.adminLayoutSidebarHead strong {
+  font-size: 15px;
+  color: #fff;
+}
+
+.adminLayoutSidebarHead span {
+  font-size: 12px;
+  color: rgba(232, 245, 239, 0.7);
+}
+
+.adminLayoutMain {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.adminLayoutMobileBar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border-subtle, #e3eaf5);
+  background: #fff;
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+
+.adminLayoutMobileTitle {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-main, #13294b);
+}
+
+.adminLayoutMenuBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid #b8d9c8;
+  background: #edf8f2;
+  color: #0b5137;
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.adminLayoutContent {
+  flex: 1;
+  min-width: 0;
+}
+
+.adminLayoutNav {
+  display: grid;
+  gap: 14px;
+}
+
+.adminLayoutNavGroupTitle {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(232, 245, 239, 0.55);
+  padding: 0 8px;
+  margin-bottom: 6px;
+}
+
+.adminLayoutNavList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.adminLayoutNavLink {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  color: rgba(232, 245, 239, 0.92);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.adminLayoutNavLink:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+
+.adminLayoutNavLink.is-active {
+  background: #0c6a47;
+  color: #fff;
+}
+
+.adminLayoutNavLabel {
+  min-width: 0;
+}
+
+.adminLayoutNavBadge {
+  flex: 0 0 auto;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #be1e2d;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+/* Mobile drawer uses light sheet – override nav colors inside drawer */
+.mobileDrawerBody .adminLayoutNavGroupTitle {
+  color: #5f708c;
+}
+
+.mobileDrawerBody .adminLayoutNavLink {
+  color: #13294b;
+}
+
+.mobileDrawerBody .adminLayoutNavLink:hover {
+  background: #edf8f2;
+  color: #0b5137;
+}
+
+.mobileDrawerBody .adminLayoutNavLink.is-active {
+  background: #0c6a47;
+  color: #fff;
+}
+
+@media (min-width: 1025px) {
+  .adminLayoutSidebar {
+    display: block;
+  }
+
+  .adminLayoutMobileBar {
+    display: none;
+  }
+}
+
+@media (max-width: 1024px) {
+  .adminLayout {
+    min-height: auto;
+  }
+}
+
+/* Shared admin list filters / status tabs */
+.adminFilterTabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+.adminFilterTab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid #b8d9c8;
+  background: #fff;
+  color: #0b5137;
+  border-radius: 999px;
+  padding: 8px 12px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.adminFilterTab.is-active {
+  background: #0c6a47;
+  border-color: #0c6a47;
+  color: #fff;
+}
+
+.adminFilterTabCount {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgba(12, 106, 71, 0.12);
+  color: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.adminFilterTab.is-active .adminFilterTabCount {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.adminListFilters {
+  display: grid;
+  grid-template-columns: minmax(220px, 1.4fr) repeat(auto-fit, minmax(160px, 0.7fr));
+  gap: 10px;
+  margin: 0 0 12px;
+  align-items: end;
+}
+
+@media (max-width: 760px) {
+  .adminListFilters {
+    grid-template-columns: 1fr;
+  }
+}
+
+.adminClamp2 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  line-height: 1.35;
+  max-width: 360px;
+  white-space: normal;
+}
+
+.adminCoverageBar {
+  display: grid;
+  gap: 4px;
+  min-width: 120px;
+}
+
+.adminCoverageBarTrack {
+  height: 8px;
+  border-radius: 999px;
+  background: #e8eef5;
+  overflow: hidden;
+}
+
+.adminCoverageBarFill {
+  height: 100%;
+  border-radius: 999px;
+  background: #0c6a47;
+  transition: width 0.2s ease;
+}
+
+.adminCoverageBarFill.is-full {
+  background: #15803d;
+}
+
+.adminCoverageBarMeta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 11px;
+  line-height: 1.2;
+  color: #415472;
+}
+
+.normMachineTable thead .assessStickyCol,
+.normMachineTable tbody .assessStickyCol {
+  position: sticky;
+  left: 0;
+  background: #fff;
+  z-index: 2;
+}
+
+.normMachineTable thead .assessStickyCol {
+  z-index: 3;
+}

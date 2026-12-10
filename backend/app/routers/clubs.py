@@ -34,6 +34,7 @@ def _club_to_dict(club: Club) -> dict:
         "address": club.address,
         "contact_email": club.contact_email,
         "contact_phone": club.contact_phone,
+        "contact_name": getattr(club, "contact_name", None),
         "website_url": club.website_url,
         "logo_url": club.logo_url,
         "is_active": club.is_active,
@@ -41,9 +42,10 @@ def _club_to_dict(club: Club) -> dict:
         "updated_at": club.updated_at,
         "bvf_club_id": club.bvf_club_id,
         "bvf_club_name": club.bvf_club_name,
+        "bvf_region": getattr(club, "bvf_region", None),
         "bvf_default_first_coach_id": getattr(club, "bvf_default_first_coach_id", None),
         "bvf_default_first_coach_name": getattr(club, "bvf_default_first_coach_name", None),
-        "region": region_for_club(club.name, club.city),
+        "region": getattr(club, "bvf_region", None) or region_for_club(club.name, club.city),
     }
 
 

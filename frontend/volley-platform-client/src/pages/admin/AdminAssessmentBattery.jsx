@@ -35,6 +35,14 @@ function formatChanges(changes) {
     .join("; ");
 }
 
+
+function formatUnitLabel(unit) {
+  const raw = String(unit || "").trim();
+  if (!raw) return "—";
+  if (raw.toLowerCase() === "points") return "точки";
+  return raw;
+}
+
 function formatTimestamp(ts) {
   if (!ts) return "—";
   const d = new Date(ts);
@@ -272,7 +280,7 @@ export default function AdminAssessmentBattery() {
                   value={form.unit}
                   onChange={setField("unit")}
                   disabled={isEditingLocked}
-                  hint={isEditingLocked ? "Заключено (използван тест)" : "напр. points, cm, sec, kg"}
+                  hint={isEditingLocked ? "Заключено (използван тест)" : "напр. точки, cm, sec, kg"}
                 />
                 <Input
                   as="select"
@@ -332,6 +340,7 @@ export default function AdminAssessmentBattery() {
                       <th style={{ padding: "6px 8px" }}>Посока</th>
                       <th style={{ padding: "6px 8px" }}>Версия</th>
                       <th style={{ padding: "6px 8px" }}>Статус</th>
+                      <th style={{ padding: "6px 8px" }}>Използваемост</th>
                       <th style={{ padding: "6px 8px", textAlign: "right" }}>Действия</th>
                     </tr>
                   </thead>
@@ -340,20 +349,22 @@ export default function AdminAssessmentBattery() {
                       <tr key={t.code} style={{ borderTop: "1px solid #eef3fa", opacity: t.is_active ? 1 : 0.55 }}>
                         <td style={{ padding: "6px 8px", fontFamily: "ui-monospace, monospace" }}>{t.code}</td>
                         <td style={{ padding: "6px 8px" }}>{t.name}</td>
-                        <td style={{ padding: "6px 8px" }}>{t.unit}</td>
+                        <td style={{ padding: "6px 8px" }}>{formatUnitLabel(t.unit)}</td>
                         <td style={{ padding: "6px 8px" }}>{DIRECTION_LABELS[t.direction] || t.direction}</td>
                         <td style={{ padding: "6px 8px" }}>{t.battery_version}</td>
                         <td style={{ padding: "6px 8px" }}>
-                          <span style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
-                            <span className={`uiBadge ${t.is_active ? "uiBadge--success" : ""}`}>
-                              {t.is_active ? "активен" : "деактивиран"}
-                            </span>
-                            {t.is_locked ? (
-                              <span className="uiBadge uiBadge--danger" title={`Използван в ${t.usage_count} резултата`}>
-                                заключен · {t.usage_count}
-                              </span>
-                            ) : null}
+                          <span className={`uiBadge ${t.is_active ? "uiBadge--success" : ""}`}>
+                            {t.is_active ? "Активен" : "Неактивен"}
                           </span>
+                        </td>
+                        <td style={{ padding: "6px 8px" }}>
+                          {t.is_locked ? (
+                            <span className="uiBadge uiBadge--danger" title={`Използван в ${t.usage_count} резултата`}>
+                              заключен · {t.usage_count}
+                            </span>
+                          ) : (
+                            <span className="uiMuted">—</span>
+                          )}
                         </td>
                         <td style={{ padding: "6px 8px", textAlign: "right", whiteSpace: "nowrap" }}>
                           <Button size="sm" variant="secondary" onClick={() => openEdit(t)}>

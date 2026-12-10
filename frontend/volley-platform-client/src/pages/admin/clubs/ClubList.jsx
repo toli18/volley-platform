@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { apiClient } from "../../../utils/auth";
 import { API_PATHS } from "../../../utils/apiPaths";
-import { AdminHero, Button, Card, EmptyState, Input } from "../../../components/ui";
+import { AdminHero, Button, Card, EmptyState, Input, SearchField } from "../../../components/ui";
 import { useToast } from "../../../components/ToastProvider";
 import { resolveStaticUrl } from "../../../utils/staticUrl";
 
@@ -15,6 +15,7 @@ export default function ClubList() {
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
   const [regionFilter, setRegionFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
   const [editClub, setEditClub] = useState(null);
   const [editForm, setEditForm] = useState({
     name: "",
@@ -60,26 +61,30 @@ export default function ClubList() {
     const q = query.trim().toLowerCase();
     return clubs.filter((club) => {
       if (regionFilter) {
-        const region = club.region || "Неразпределен";
+        const region = club.bvf_region || club.region || "Неразпределен";
         if (region !== regionFilter) return false;
       }
+      if (statusFilter === "active" && club.is_active === false) return false;
+      if (statusFilter === "stopped" && club.is_active !== false) return false;
       if (!q) return true;
       const haystack = [
         club.id,
         club.name,
         club.city,
         club.region,
+        club.bvf_region,
         club.country,
         club.address,
         club.contact_email,
         club.contact_phone,
+        club.contact_name,
         club.website_url,
       ]
         .map((value) => String(value || "").toLowerCase())
         .join(" ");
       return haystack.includes(q);
     });
-  }, [clubs, query, regionFilter]);
+  }, [clubs, query, regionFilter, statusFilter]);
 
   const reload = async () => {
     const [clubsData, coachesData] = await Promise.all([
@@ -163,32 +168,27 @@ export default function ClubList() {
   return (
     <div className="uiPage adminTheme">
       <AdminHero
-        title="🏢 Админ управление на клубове"
-        subtitle="Стил B: по-контрастен sporty вид с цветове, близки до БФ Волейбол."
+        title="Управление на клубове"
+        subtitle="Търсене, филтри и бърза редакция на клубове."
+        actions={
+          <Button as={Link} to="/admin/clubs/new" variant="secondary" size="sm">
+            + Нов клуб
+          </Button>
+        }
       />
 
-      <Button
-        as={Link}
-        to="/admin/clubs/new"
-        variant="secondary"
-        size="sm"
-      >
-        ➕ Create Club
-      </Button>
-
-      <div style={{ marginTop: 10, marginBottom: 10, display: "flex", gap: 8, flexWrap: "wrap" }}>
-        <div style={{ flex: "1 1 260px", minWidth: 0 }}>
-          <Input
-            placeholder="Търси клуб по ID, име, град, регион, държава, email..."
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-        </div>
+      <div className="adminListFilters">
+        <SearchField
+          placeholder="Търси по име, град, ID, email..."
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          aria-label="Търсене на клубове"
+        />
         <Input
           as="select"
+          label="Регион"
           value={regionFilter}
           onChange={(e) => setRegionFilter(e.target.value)}
-          style={{ flex: "0 0 200px" }}
         >
           <option value="">Всички региони</option>
           {REGION_OPTIONS.map((r) => (
@@ -196,6 +196,16 @@ export default function ClubList() {
               {r}
             </option>
           ))}
+        </Input>
+        <Input
+          as="select"
+          label="Статус"
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+        >
+          <option value="">Всички статуси</option>
+          <option value="active">Активен</option>
+          <option value="stopped">Спрян</option>
         </Input>
       </div>
 

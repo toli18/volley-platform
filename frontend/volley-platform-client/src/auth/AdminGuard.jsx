@@ -1,7 +1,8 @@
 // src/auth/AdminGuard.jsx
-import { Navigate, Outlet } from "react-router-dom";
+import { Navigate } from "react-router-dom";
 import { useAuth } from "./AuthContext";
 import { isAdmin } from "../utils/auth";
+import AdminLayout from "../components/admin/AdminLayout";
 
 export default function AdminGuard() {
   const { user, loading } = useAuth();
@@ -23,10 +24,9 @@ export default function AdminGuard() {
     );
   }
 
-  // ✅ Това е ключът: пуска child routes да се рендерират
   return (
     <div className="adminTheme">
-      <Outlet />
+      <AdminLayout />
     </div>
   );
 }
