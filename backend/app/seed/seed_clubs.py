@@ -68,3 +68,42 @@ def sync_club_logos(db: Session) -> int:
         db.commit()
         print(f"✅ Synced {updated} club logos")
     return updated
+
+
+def _fill_if_empty(current: str | None, new_value: str | None) -> str | None:
+    """Попълва само празни локални полета; не презаписва ръчни данни."""
+    if (current or "").strip():
+        return None
+    cleaned = (new_value or "").strip()
+    return cleaned or None
+
+
+def sync_club_contacts(db: Session) -> int:
+    """Попълва липсващи телефон/адрес/имейл/град/сайт от clubs.csv.
+
+    Идемпотентно и безопасно: пипа само празни полета на вече съществуващи клубове.
+    """
+    updated = 0
+    with open(CSV_PATH, encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            club = db.query(Club).filter(Club.name == row["name"]).first()
+            if not club:
+                continue
+            changed = False
+            for field, key in (
+                ("contact_phone", "contact_phone"),
+                ("address", "address"),
+                ("contact_email", "contact_email"),
+                ("city", "city"),
+                ("website_url", "website_url"),
+            ):
+                nxt = _fill_if_empty(getattr(club, field, None), row.get(key))
+                if nxt is not None:
+                    setattr(club, field, nxt)
+                    changed = True
+            if changed:
+                updated += 1
+    if updated:
+        db.commit()
+        print(f"✅ Synced contacts for {updated} clubs")
+    return updated

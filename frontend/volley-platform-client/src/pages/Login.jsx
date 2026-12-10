@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import axiosInstance from "../utils/apiClient";
 import { API_PATHS } from "../utils/apiPaths";
+import { resolveStaticUrl } from "../utils/staticUrl";
 import { useToast } from "../components/ToastProvider";
 import { Button } from "../components/ui";
 import LoginIntro from "../components/auth/LoginIntro";
@@ -75,7 +76,7 @@ export default function Login() {
     return clubs.filter((c) => {
       if (clubRegion && (c.bvf_region || "") !== clubRegion) return false;
       if (!q) return true;
-      const hay = `${c.name || ""} ${c.city || ""} ${c.bvf_region || ""} ${c.contact_phone || ""}`.toLowerCase();
+      const hay = `${c.name || ""} ${c.city || ""} ${c.address || ""} ${c.bvf_region || ""} ${c.contact_phone || ""}`.toLowerCase();
       return hay.includes(q);
     });
   }, [clubs, clubQuery, clubRegion]);
@@ -84,7 +85,30 @@ export default function Login() {
     <div className="landingPage">
       <LoginIntro />
 
-      <section className="landingHero">
+      <header className="landingTopBar">
+        <div className="landingTopBarInner">
+          <a className="landingTopBrand" href="#top" aria-label="Volley Coach - BUL">
+            <img
+              src="/bfvb-logo.png"
+              alt=""
+              className="landingTopLogo"
+              onError={(e) => {
+                e.currentTarget.style.display = "none";
+              }}
+            />
+            <span className="landingTopBrandTitle">
+              <PlatformBrandTitle />
+            </span>
+          </a>
+          <nav className="landingTopNav" aria-label="Секции на страницата">
+            <a href="#standings">Класирания</a>
+            <a href="#clubs">Клубове</a>
+            <a href="#about">За платформата</a>
+          </nav>
+        </div>
+      </header>
+
+      <section className="landingHero" id="top">
         <div className="landingBrandBlock">
           <div className="landingBrandTop">
             <img
@@ -141,7 +165,7 @@ export default function Login() {
       <div className="landingBody">
         <RisStandingsSection />
 
-        <section className="landingSection">
+        <section className="landingSection" id="clubs">
           <div className="landingSectionHead">
             <h2 className="landingSectionTitle">Клубове в платформата</h2>
             <p className="landingSectionSub">
@@ -153,7 +177,7 @@ export default function Login() {
             <input
               className="uiInput"
               type="search"
-              placeholder="Търсене по клуб, град или телефон"
+              placeholder="Търсене по клуб, град, адрес или телефон"
               value={clubQuery}
               onChange={(e) => setClubQuery(e.target.value)}
               aria-label="Търсене на клуб"
@@ -178,20 +202,31 @@ export default function Login() {
             <div className="landingClubsGrid">
               {filteredClubs.map((c) => {
                 const phone = (c.contact_phone || "").trim();
+                const address = (c.address || "").trim();
+                const place = [c.city, c.bvf_region].filter(Boolean).join(" · ");
+                const logoSrc = resolveStaticUrl(c.logo_url);
                 const canEnroll = Boolean(c.enrollment_open && c.public_slug);
                 const body = (
                   <>
-                    {c.logo_url ? (
-                      <img src={c.logo_url} alt="" className="landingClubLogo" loading="lazy" />
+                    {logoSrc ? (
+                      <img
+                        src={logoSrc}
+                        alt=""
+                        className="landingClubLogo"
+                        loading="lazy"
+                        onError={(e) => {
+                          e.currentTarget.style.display = "none";
+                        }}
+                      />
                     ) : (
                       <div className="landingClubLogoFallback" aria-hidden>
                         {(c.name || "?").slice(0, 1).toUpperCase()}
                       </div>
                     )}
                     <div className="landingClubName">{c.name}</div>
-                    <div className="landingClubMeta">
-                      {[c.city, c.bvf_region].filter(Boolean).join(" · ") || "България"}
-                    </div>
+                    {place ? <div className="landingClubMeta">{place}</div> : null}
+                    {address ? <div className="landingClubAddress">{address}</div> : null}
+                    {!place && !address ? <div className="landingClubMeta">България</div> : null}
                     {phone ? (
                       canEnroll ? (
                         <span className="landingClubPhone">{phone}</span>
@@ -231,7 +266,7 @@ export default function Login() {
           )}
         </section>
 
-        <section className="landingSection">
+        <section className="landingSection" id="about">
           <div className="landingSectionHead">
             <h2 className="landingSectionTitle">За кого е Volley Coach</h2>
             <p className="landingSectionSub">Една платформа, три ясни пътя за вход и работа.</p>

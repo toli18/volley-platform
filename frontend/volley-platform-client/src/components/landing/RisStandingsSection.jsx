@@ -117,7 +117,7 @@ export default function RisStandingsSection() {
   const champTitle = championship?.label || championship?.name || "";
 
   return (
-    <section className="landingSection landingRis">
+    <section className="landingSection landingRis" id="standings">
       <div className="landingSectionHead">
         <h2 className="landingSectionTitle">Класирания и резултати</h2>
         <p className="landingSectionSub">

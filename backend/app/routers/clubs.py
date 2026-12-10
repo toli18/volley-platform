@@ -6,7 +6,7 @@ from ..database import get_db
 from ..models import Club, UserRole, User
 from ..dependencies.roles import require_role
 from ..national_method.bulgaria_regions import region_for_club
-from ..seed.seed_clubs import sync_club_logos
+from ..seed.seed_clubs import sync_club_contacts, sync_club_logos
 
 router = APIRouter(prefix="/clubs", tags=["Clubs"])
 
@@ -64,6 +64,16 @@ def sync_logos(
 ):
     """Replace placeholder/empty club logos with the real /static/club-logos files."""
     updated = sync_club_logos(db)
+    return {"updated": updated}
+
+
+@router.post("/sync-contacts")
+def sync_contacts(
+    db: Session = Depends(get_db),
+    user=Depends(require_role(UserRole.platform_admin, UserRole.federation_admin)),
+):
+    """Попълва липсващи телефон/адрес/имейл/град от clubs.csv (само празни полета)."""
+    updated = sync_club_contacts(db)
     return {"updated": updated}
 
 

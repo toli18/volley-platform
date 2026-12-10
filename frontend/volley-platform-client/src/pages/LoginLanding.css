@@ -11,6 +11,94 @@
     linear-gradient(180deg, #e8f4ee 0%, #f4faf7 38%, #eef6f1 100%);
 }
 
+html:has(.landingPage) {
+  scroll-behavior: smooth;
+}
+
+.landingPage .triWhite {
+  color: #0f172a;
+}
+
+.landingPage .triGreen {
+  color: #0c6a47;
+}
+
+.landingTopBar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  backdrop-filter: blur(10px);
+  background: rgba(244, 250, 247, 0.92);
+  border-bottom: 1px solid var(--landing-line);
+}
+
+.landingTopBarInner {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 10px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.landingTopBrand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  color: inherit;
+  min-width: 0;
+}
+
+.landingTopLogo {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+  border-radius: 8px;
+  background: #fff;
+  border: 1px solid var(--landing-line);
+  padding: 3px;
+  flex: 0 0 auto;
+}
+
+.landingTopBrandTitle {
+  font-size: 1.05rem;
+  font-weight: 900;
+  letter-spacing: 0.01em;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.landingTopNav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px 14px;
+}
+
+.landingTopNav a {
+  color: var(--landing-muted);
+  text-decoration: none;
+  font-size: 0.9rem;
+  font-weight: 700;
+  padding: 6px 2px;
+  border-bottom: 2px solid transparent;
+  transition: color 140ms ease, border-color 140ms ease;
+}
+
+.landingTopNav a:hover {
+  color: #0c6a47;
+  border-bottom-color: rgba(12, 106, 71, 0.35);
+}
+
+#standings,
+#clubs,
+#about,
+#top {
+  scroll-margin-top: 64px;
+}
+
 .landingHero {
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(300px, 0.85fr);
@@ -410,6 +498,12 @@
   color: var(--landing-muted);
 }
 
+.landingClubAddress {
+  font-size: 0.88rem;
+  line-height: 1.35;
+  color: var(--landing-muted);
+}
+
 .landingClubPhone {
   font-size: 0.92rem;
   font-weight: 800;
@@ -560,6 +654,17 @@
 }
 
 @media (max-width: 920px) {
+  .landingTopBarInner {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .landingTopNav {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
   .landingHero {
     grid-template-columns: 1fr;
     padding-top: 18px;

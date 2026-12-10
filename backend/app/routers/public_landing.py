@@ -135,6 +135,7 @@ def _build_landing_overview(db: Session) -> dict[str, Any]:
                 "id": c.id,
                 "name": c.name,
                 "city": c.city,
+                "address": c.address,
                 "bvf_region": c.bvf_region,
                 "contact_phone": c.contact_phone,
                 "public_slug": slug if page_on else None,
