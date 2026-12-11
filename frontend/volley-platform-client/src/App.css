@@ -14383,6 +14383,12 @@ body:has(.publicWatchPage--fs) {
   width: 100%;
 }
 
+.coachBoardCourtWrap:has(.coachBoard3d),
+.coachBoardCourtWrap:has(.coachBoard3dFallback) {
+  align-items: stretch;
+  justify-content: stretch;
+}
+
 .coachBoardCourt {
   position: relative;
   max-width: 100%;
@@ -14486,16 +14492,12 @@ body:has(.publicWatchPage--fs) {
   border-color: #facc15;
 }
 
-@media (max-width: 767px) {
-  .appContent--immersive {
-    padding: 0;
-  }
-
 
 .coachBoard3d {
+  position: relative;
   width: 100%;
-  height: min(72vh, 720px);
-  min-height: 420px;
+  height: calc(100vh - 90px);
+  min-height: 620px;
   display: flex;
   flex-direction: column;
   border-radius: 12px;
@@ -14506,13 +14508,22 @@ body:has(.publicWatchPage--fs) {
 }
 
 .coachBoard3d__toolbar {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  z-index: 10;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   flex-wrap: wrap;
-  padding: 8px 10px;
-  background: rgba(255, 255, 255, 0.94);
-  border-bottom: 1px solid #e2e8f0;
+  max-width: min(520px, calc(100% - 32px));
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(15, 23, 42, 0.55);
+  backdrop-filter: blur(8px);
+  color: #f8fafc;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.25);
 }
 
 .coachBoard3d__preset {
@@ -14521,7 +14532,7 @@ body:has(.publicWatchPage--fs) {
   gap: 8px;
   font-size: 13px;
   font-weight: 700;
-  color: #334155;
+  color: #f8fafc;
 }
 
 .coachBoard3d__preset select {
@@ -14536,7 +14547,7 @@ body:has(.publicWatchPage--fs) {
 
 .coachBoard3d__hint {
   font-size: 12px;
-  color: #64748b;
+  color: rgba(248, 250, 252, 0.82);
 }
 
 .coachBoard3d__canvas {
@@ -14555,9 +14566,17 @@ body:has(.publicWatchPage--fs) {
 }
 
 .coachBoardPage--fullscreen .coachBoard3d {
-  height: calc(100dvh - 120px);
-  min-height: 360px;
+  height: calc(100dvh - 72px);
+  min-height: 620px;
+  border-radius: 0;
 }
+
+@media (max-width: 767px) {
+  .appContent--immersive {
+    padding: 0;
+  }
+
+
 
   .coachBoardPage {
     min-height: calc(100dvh - 8px);

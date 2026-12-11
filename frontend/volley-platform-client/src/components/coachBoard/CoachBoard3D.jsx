@@ -73,9 +73,10 @@ function DashedAttackExtension({ z, side }) {
 function ZonePolygon({ points, color, opacity = 0.72 }) {
   const geom = useMemo(() => {
     const shape = new THREE.Shape();
+    // ShapeGeometry е в XY; след rotateX(-90°) y → -z, затова подаваме -z.
     points.forEach(([x, z], i) => {
-      if (i === 0) shape.moveTo(x, z);
-      else shape.lineTo(x, z);
+      if (i === 0) shape.moveTo(x, -z);
+      else shape.lineTo(x, -z);
     });
     shape.closePath();
     const g = new THREE.ShapeGeometry(shape);
@@ -83,10 +84,7 @@ function ZonePolygon({ points, color, opacity = 0.72 }) {
     return g;
   }, [points]);
 
-  const edge = useMemo(() => {
-    const pts = [...points, points[0]];
-    return pts;
-  }, [points]);
+  const edge = useMemo(() => [...points, points[0]], [points]);
 
   return (
     <group>
@@ -323,12 +321,14 @@ function DragPlayer({
         e.target.setPointerCapture?.(e.pointerId);
       }}
     >
-      <Mannequin3D
-        color={player.color}
-        pose={player.pose || "ready"}
-        selected={selected}
-        showBall={player.role === "attacker" && player.pose === "spike"}
-      />
+      <group scale={[1.38, 1.38, 1.38]}>
+        <Mannequin3D
+          color={player.color}
+          pose={player.pose || "ready"}
+          selected={selected}
+          showBall={player.role === "attacker" && (player.pose === "spike" || player.showBall)}
+        />
+      </group>
     </group>
   );
 }
@@ -373,11 +373,11 @@ function Scene({
         ref={controlsRef}
         makeDefault
         enablePan
-        minPolarAngle={0.35}
-        maxPolarAngle={Math.PI / 2.15}
-        minDistance={8}
-        maxDistance={28}
-        target={[0, 0.4, 2.5]}
+        minPolarAngle={0.45}
+        maxPolarAngle={Math.PI / 2.25}
+        minDistance={6}
+        maxDistance={22}
+        target={[-0.4, 0.9, 2.2]}
       />
     </>
   );
@@ -428,7 +428,7 @@ export default function CoachBoard3D({ className = "" }) {
         <Canvas
           shadows
           dpr={[1, 1.75]}
-          camera={{ position: [0.2, 11.5, 14.5], fov: 38, near: 0.1, far: 80 }}
+          camera={{ position: [-5.2, 6.4, 11.8], fov: 36, near: 0.1, far: 80 }}
           gl={{ antialias: true }}
         >
           <Suspense fallback={null}>
