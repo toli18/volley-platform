@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "../components/ui";
 import { useToast } from "../components/ToastProvider";
+
+const CoachBoard3D = lazy(() => import("../components/coachBoard/CoachBoard3D"));
 
 const BOARD_STORAGE_KEY = "vp-coach-board-v1";
 const COURT_WIDTH = 1000;
@@ -165,6 +167,7 @@ export default function CoachBoard() {
   const [activityTick, setActivityTick] = useState(0);
   const [selectedPlayerId, setSelectedPlayerId] = useState(null);
   const [fullscreen, setFullscreen] = useState(false);
+  const [viewMode, setViewMode] = useState("2d"); // "2d" | "3d"
   const [isMobile, setIsMobile] = useState(() =>
     typeof window !== "undefined" ? window.innerWidth < MOBILE_BREAKPOINT : false,
   );
@@ -588,6 +591,12 @@ export default function CoachBoard() {
             <Button size="sm" onClick={exportPng}>
               PNG
             </Button>
+            <Button size="sm" variant={viewMode === "2d" ? "primary" : "secondary"} onClick={() => setViewMode("2d")}>
+              2D
+            </Button>
+            <Button size="sm" variant={viewMode === "3d" ? "primary" : "secondary"} onClick={() => setViewMode("3d")}>
+              3D
+            </Button>
             <Button size="sm" variant="secondary" onClick={toggleOrientation}>
               {orientation === "landscape" ? "Вертикално" : "Хоризонтално"}
             </Button>
@@ -605,65 +614,77 @@ export default function CoachBoard() {
         ) : null}
 
         <div ref={containerRef} className="coachBoardCourtWrap">
-          <div
-            className="coachBoardCourt"
-            style={{
-              width: canvasSize.width || "100%",
-              height: canvasSize.height || 360,
-            }}
-            onMouseDown={pingActivity}
-            onTouchStart={pingActivity}
-            onMouseMove={moveDragPlayer}
-            onMouseUp={endDragPlayer}
-            onMouseLeave={endDragPlayer}
-            onTouchMove={moveDragPlayer}
-            onTouchEnd={endDragPlayer}
-          >
-            <canvas ref={bgCanvasRef} />
-            <canvas
-              ref={drawCanvasRef}
-              onMouseDown={startDraw}
-              onMouseMove={moveDraw}
-              onMouseUp={endDraw}
-              onMouseLeave={endDraw}
-              onTouchStart={startDraw}
-              onTouchMove={moveDraw}
-              onTouchEnd={endDraw}
-            />
-            {players.map((pl) => (
-              <button
-                key={pl.id}
-                type="button"
-                title={`Играч ${pl.num}`}
-                className={`coachBoardPlayerBtn${selectedPlayerId === pl.id ? " coachBoardPlayerBtn--selected" : ""}`}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  pingActivity();
-                  setSelectedPlayerId(pl.id);
-                  if (tool === "eraser") {
-                    pushUndo();
-                    setPlayers((prev) => prev.filter((x) => x.id !== pl.id));
-                    setSelectedPlayerId(null);
-                  }
-                }}
-                onMouseDown={(e) => {
-                  e.stopPropagation();
-                  startDragPlayer(pl.id);
-                }}
-                onTouchStart={(e) => {
-                  e.stopPropagation();
-                  startDragPlayer(pl.id);
-                }}
-                style={{
-                  left: pl.x - 18,
-                  top: pl.y - 18,
-                  background: TEAM_COLORS[pl.team] || "#111827",
-                }}
-              >
-                {pl.num}
-              </button>
-            ))}
-          </div>
+          {viewMode === "3d" ? (
+            <Suspense
+              fallback={
+                <div className="coachBoard3dFallback" style={{ width: "100%", height: canvasSize.height || 420 }}>
+                  Зареждане на 3D дъска…
+                </div>
+              }
+            >
+              <CoachBoard3D />
+            </Suspense>
+          ) : (
+            <div
+              className="coachBoardCourt"
+              style={{
+                width: canvasSize.width || "100%",
+                height: canvasSize.height || 360,
+              }}
+              onMouseDown={pingActivity}
+              onTouchStart={pingActivity}
+              onMouseMove={moveDragPlayer}
+              onMouseUp={endDragPlayer}
+              onMouseLeave={endDragPlayer}
+              onTouchMove={moveDragPlayer}
+              onTouchEnd={endDragPlayer}
+            >
+              <canvas ref={bgCanvasRef} />
+              <canvas
+                ref={drawCanvasRef}
+                onMouseDown={startDraw}
+                onMouseMove={moveDraw}
+                onMouseUp={endDraw}
+                onMouseLeave={endDraw}
+                onTouchStart={startDraw}
+                onTouchMove={moveDraw}
+                onTouchEnd={endDraw}
+              />
+              {players.map((pl) => (
+                <button
+                  key={pl.id}
+                  type="button"
+                  title={`Играч ${pl.num}`}
+                  className={`coachBoardPlayerBtn${selectedPlayerId === pl.id ? " coachBoardPlayerBtn--selected" : ""}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    pingActivity();
+                    setSelectedPlayerId(pl.id);
+                    if (tool === "eraser") {
+                      pushUndo();
+                      setPlayers((prev) => prev.filter((x) => x.id !== pl.id));
+                      setSelectedPlayerId(null);
+                    }
+                  }}
+                  onMouseDown={(e) => {
+                    e.stopPropagation();
+                    startDragPlayer(pl.id);
+                  }}
+                  onTouchStart={(e) => {
+                    e.stopPropagation();
+                    startDragPlayer(pl.id);
+                  }}
+                  style={{
+                    left: pl.x - 18,
+                    top: pl.y - 18,
+                    background: TEAM_COLORS[pl.team] || "#111827",
+                  }}
+                >
+                  {pl.num}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         <nav ref={dockRef} className="coachBoardDock" aria-label="Инструменти">
@@ -709,9 +730,33 @@ export default function CoachBoard() {
           >
             −
           </button>
-          <button type="button" className="coachBoardDockBtn" onClick={toggleOrientation}>
-            {orientation === "landscape" ? "↕" : "↔"}
+          <button
+            type="button"
+            className={`coachBoardDockBtn${viewMode === "2d" ? " coachBoardDockBtn--active" : ""}`}
+            title="2D дъска"
+            onClick={() => {
+              pingActivity();
+              setViewMode("2d");
+            }}
+          >
+            2D
           </button>
+          <button
+            type="button"
+            className={`coachBoardDockBtn${viewMode === "3d" ? " coachBoardDockBtn--active" : ""}`}
+            title="3D дъска"
+            onClick={() => {
+              pingActivity();
+              setViewMode("3d");
+            }}
+          >
+            3D
+          </button>
+          {viewMode === "2d" ? (
+            <button type="button" className="coachBoardDockBtn" onClick={toggleOrientation}>
+              {orientation === "landscape" ? "↕" : "↔"}
+            </button>
+          ) : null}
           <button type="button" className="coachBoardDockBtn" onClick={toggleFullscreen}>
             ⛶
           </button>
