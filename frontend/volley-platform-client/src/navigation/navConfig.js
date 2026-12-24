@@ -70,6 +70,7 @@ export const COACH_PRIMARY_NAV = [
     icon: "book",
     children: [
       { id: "learning-hub", label: "Обучение", to: "/coach/learning", icon: "book", hint: "Учебник, програма, упражнения" },
+      { id: "handbook", label: "Справочник", to: "/coach/handbook", icon: "book", hint: "Карти за тренировка" },
       { id: "my-content", label: "Моето съдържание", to: "/coach/my-content", icon: "drill", hint: "Моите упражнения и статии" },
       { id: "ai", label: "AI Помощник", to: "/ai-generator", icon: "sparkles", accent: true, hint: "Питай и генерирай тренировки" },
       { id: "articles", label: "Статии", to: "/articles", icon: "article", hint: "Библиотека със статии" },
@@ -270,6 +271,7 @@ export const COACH_TESTING_HUB_LINKS = [
 
 /** @type {NavLinkItem[]} */
 export const COACH_LEARNING_HUB_LINKS = [
+  { id: "handbook", label: "Справочник", to: "/coach/handbook", icon: "book", hint: "Гледай, кажи, коригирай" },
   { id: "textbook", label: "Учебник БФВ", to: "/textbook", icon: "book", hint: "Методика и конспекти" },
   { id: "national-library", label: "Годишна програма", to: "/national-library", icon: "layers", hint: "Мезоцикли и планиране" },
   { id: "drills", label: "Упражнения", to: "/drills", icon: "drill", hint: "Каталог с упражнения" },

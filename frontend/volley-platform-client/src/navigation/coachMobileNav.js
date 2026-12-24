@@ -14,6 +14,8 @@ export function coachMobileActiveTab(pathname) {
   if (pathname.startsWith("/coach/bvf")) return "bvf";
   if (
     pathname.startsWith("/textbook") ||
+    pathname.startsWith("/coach/handbook") ||
+    pathname.startsWith("/coach/learning") ||
     pathname.startsWith("/national-library") ||
     pathname.startsWith("/ai-generator") ||
     pathname.startsWith("/method-guidelines")

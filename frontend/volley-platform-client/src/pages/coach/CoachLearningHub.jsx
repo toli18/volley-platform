@@ -9,7 +9,7 @@ export default function CoachLearningHub() {
   );
 
   return (
-    <CoachHubPage title="Обучение" subtitle="Учебник БФВ, годишна програма и упражнения">
+    <CoachHubPage title="Обучение" subtitle="Справочник, учебник БФВ, годишна програма и упражнения">
       <MenuGroup title="Ресурси">
         {links.map((item) => (
           <MenuLink

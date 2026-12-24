@@ -62,6 +62,7 @@ const CoachAssessmentSession = React.lazy(() => import("./pages/coach/CoachAsses
 const CoachTestingHub = React.lazy(() => import("./pages/coach/CoachTestingHub.jsx"));
 const CoachGroupWorkHub = React.lazy(() => import("./pages/coach/CoachGroupWorkHub.jsx"));
 const CoachLearningHub = React.lazy(() => import("./pages/coach/CoachLearningHub.jsx"));
+const CoachHandbook = React.lazy(() => import("./pages/coach/CoachHandbook.jsx"));
 const CoachMyContentHub = React.lazy(() => import("./pages/coach/CoachMyContentHub.jsx"));
 const AthleteDevelopmentCard = React.lazy(() => import("./pages/coach/AthleteDevelopmentCard.jsx"));
 const CoachTestBattery = React.lazy(() => import("./pages/coach/CoachTestBattery.jsx"));
@@ -243,6 +244,8 @@ const router = createBrowserRouter([
               { path: "bvf-card-indexes/universal", element: <CoachBvfUniversalPlayers /> },
               { path: "bvf-card-indexes/:localId", element: <CoachBvfCardIndexDetail /> },
               { path: "learning", element: <CoachLearningHub /> },
+              { path: "handbook", element: <CoachHandbook /> },
+              { path: "handbook/:slug", element: <CoachHandbook /> },
               { path: "my-content", element: <CoachMyContentHub /> },
               { path: "assessment", element: <CoachTestingHub /> },
               { path: "assessment/session", element: <CoachAssessmentSession /> },

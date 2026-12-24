@@ -52,6 +52,8 @@ function CoachMobileLayoutBody() {
     isClubAdmin ||
     isCardIndexes ||
     isBvfAdmin ||
+    pathname.startsWith("/coach/handbook") ||
+    pathname === "/coach/learning" ||
     isChatRoom ||
     (pathname.startsWith("/coach/teams/") && pathname !== "/coach/teams" && !isMatchLive);
 
@@ -62,6 +64,14 @@ function CoachMobileLayoutBody() {
     }
     if (/^\/coach\/bvf-card-indexes\/[^/]+/.test(pathname)) {
       navigate("/coach/bvf-card-indexes");
+      return;
+    }
+    if (pathname.startsWith("/coach/handbook/")) {
+      navigate("/coach/handbook");
+      return;
+    }
+    if (pathname === "/coach/handbook" || pathname === "/coach/learning") {
+      navigate(pathname === "/coach/handbook" ? "/coach/learning" : "/coach/bvf");
       return;
     }
     if (isClubProfile || isClubDocuments || isCardIndexes || isBvfAdmin) {
