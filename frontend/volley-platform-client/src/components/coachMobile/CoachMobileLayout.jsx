@@ -71,7 +71,7 @@ function CoachMobileLayoutBody() {
       return;
     }
     if (pathname === "/coach/handbook" || pathname === "/coach/learning") {
-      navigate(pathname === "/coach/handbook" ? "/coach/learning" : "/coach/bvf");
+      navigate("/coach/bvf");
       return;
     }
     if (isClubProfile || isClubDocuments || isCardIndexes || isBvfAdmin) {

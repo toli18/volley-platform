@@ -294,6 +294,7 @@ export const COACH_MY_CONTENT_HUB_LINKS = [
 /** @type {NavLinkItem[]} */
 export const COACH_BVF_HUB_LINKS = [
   { id: "learning-hub", label: "Обучение", to: "/coach/learning", icon: "book", hint: "Учебник, програма, упражнения" },
+  { id: "handbook", label: "Справочник", to: "/coach/handbook", icon: "book", hint: "Карти за тренировка" },
   { id: "my-content", label: "Моето съдържание", to: "/coach/my-content", icon: "folder", hint: "Моите упражнения и статии" },
   {
     id: "bvf-admin",
