@@ -1,0 +1,1 @@
+import{j as a,at as n}from"./index-CIGXfG20.js";import{C as o,M as e,a as s}from"./CoachMenuParts-CTtfeTO7.js";function i(){return a.jsx(o,{title:"Моето съдържание",subtitle:"Лични упражнения и статии на едно място",children:a.jsx(e,{title:"Моето",children:n.map(t=>a.jsx(s,{to:t.to,label:t.label,hint:t.hint,accent:t.accent,icon:t.icon},t.id))})})}export{i as default};
