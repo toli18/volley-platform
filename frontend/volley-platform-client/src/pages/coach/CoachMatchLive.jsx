@@ -234,6 +234,7 @@ export default function CoachMatchLive() {
   const [radial, setRadial] = useState(null);
   const [radialHover, setRadialHover] = useState(null);
   const [moveMode, setMoveMode] = useState(false);
+  const [tacticsMode, setTacticsMode] = useState(false);
   const radialRef = useRef(null);
   radialRef.current = radial;
   const [error, setError] = useState("");
@@ -503,6 +504,7 @@ export default function CoachMatchLive() {
   };
 
   const recordStat = (action, athleteIdArg = null) => {
+    if (tacticsMode) return;
     let athleteId = athleteIdArg ?? selectedId;
     let serverPlayer = null;
     const isServeTerminal = action === "ace" || action === "error" || action === "serve_in";
@@ -917,6 +919,7 @@ export default function CoachMatchLive() {
                 aria-pressed={moveMode}
                 onClick={() => {
                   closeRadial();
+                  setTacticsMode(false);
                   setMoveMode((on) => !on);
                 }}
               >
@@ -926,6 +929,21 @@ export default function CoachMatchLive() {
                 </span>
               </button>
             ) : null}
+            <button
+              type="button"
+              className={`matchLiveStatsOpenBtn matchCourtTacticsBtn${tacticsMode ? " is-active" : ""}`}
+              aria-pressed={tacticsMode}
+              onClick={() => {
+                closeRadial();
+                setMoveMode(false);
+                setTacticsMode((on) => !on);
+              }}
+            >
+              <span className="matchLiveBtnFull">Блок / Защита</span>
+              <span className="matchLiveBtnShort" aria-hidden>
+                Блок
+              </span>
+            </button>
             <button type="button" className="matchLiveStatsOpenBtn" onClick={toggleFullscreen}>
               <span className="matchLiveBtnFull">{fullscreen ? "Изход екран" : "Пълен екран"}</span>
               <span className="matchLiveBtnShort" aria-hidden>
@@ -1143,10 +1161,10 @@ export default function CoachMatchLive() {
 
       <MatchLiveSideStats
         selected={selected}
-        disabled={busy || !playing}
+        disabled={busy || !playing || tacticsMode}
         phase={activePhase}
         onStat={recordStat}
-        onOpenBoard={openTacticalBoard}
+        onOpenBoard={null}
         onSub={
           viewOnly
             ? null
@@ -1266,7 +1284,8 @@ export default function CoachMatchLive() {
             onPositionsChange(posKey, next);
           }}
           radial={radial}
-          radialEnabled={playing && !positionEditOn}
+          tacticsMode={tacticsMode}
+          radialEnabled={playing && !positionEditOn && !tacticsMode}
           hoverAction={radialHover}
           onRadialOpen={(next) => {
             const tapped = (state.court || []).find((p) => Number(p.athlete_id) === Number(next.athleteId));

@@ -7738,8 +7738,8 @@
 }
 .coachMobileShell--matchLive .matchLivePage:not(.matchLivePage--fs) .matchCourtBoard--md .matchCourtField--tactical,
 .coachMobileShell--matchLive .matchLivePage:not(.matchLivePage--fs) .matchCourtBoard--lg .matchCourtField--tactical {
-  aspect-ratio: 1.22 / 1 !important;
-  width: min(100%, calc((100dvh - 160px) * 1.22)) !important;
+  aspect-ratio: 0.92 / 1 !important;
+  width: min(100%, calc((100dvh - 160px) * 0.92)) !important;
   max-height: calc(100dvh - 160px) !important;
   height: auto !important;
   min-height: 0 !important;
@@ -10818,6 +10818,9 @@ button.matchChipSlot:not(:disabled) {
 }
 .matchLiveCourtMain {
   min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
   display: grid;
   gap: 8px;
   align-content: start;
@@ -15982,4 +15985,148 @@ body:has(.publicWatchPage--fs) {
     overflow: auto;
   }
 }
+
+/* Extended live court: opponent 3m zone + local block/defense overlay */
+.matchCourtBoard--tactical .matchCourtNetComplex--infield {
+  display: none;
+}
+.matchCourtField--tactical .matchCourtOppZone {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 25%;
+  background: linear-gradient(180deg, rgba(30, 64, 175, 0.28), rgba(15, 23, 42, 0.08));
+  pointer-events: none;
+  z-index: 0;
+}
+.matchCourtField--tactical .matchCourtNetLine {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 25%;
+  border-top: 3px solid rgba(248, 250, 252, 0.95);
+  pointer-events: none;
+  z-index: 2;
+}
+.matchCourtField--tactical .matchCourtAttackLine {
+  top: 0;
+}
+.matchCourtField--tactical .matchCourtAttackLine--ours {
+  top: 50%;
+}
+.matchLivePage .matchCourtBoard--md .matchCourtField--tactical,
+.matchLivePage .matchCourtBoard--lg .matchCourtField--tactical,
+.publicWatchPage .matchCourtBoard--md .matchCourtField--tactical,
+.publicWatchPage .matchCourtBoard--lg .matchCourtField--tactical {
+  aspect-ratio: 1.02 / 1;
+  max-height: min(72vh, 620px);
+}
+.matchLivePage--fs .matchCourtBoard--md .matchCourtField--tactical,
+.matchLivePage--fs .matchCourtBoard--lg .matchCourtField--tactical {
+  aspect-ratio: 1.08 / 1 !important;
+  width: min(100%, calc((100dvh - 120px) * 1.08)) !important;
+}
+.matchLivePage .matchCourtAbsLayer,
+.publicWatchPage .matchCourtAbsLayer {
+  inset: 0;
+}
+.matchLivePage .matchCourtBoard--tactical,
+.matchLivePage .matchCourtBoard--lg,
+.matchLiveCourtMain .matchCourtBoard {
+  width: 100%;
+  max-width: 100%;
+  margin-inline: 0;
+  overflow: visible;
+}
+.matchChipSlot--edgeRight .matchChipTag {
+  max-width: 132px;
+  overflow: visible;
+  text-overflow: clip;
+  transform: translateX(-18px);
+}
+.courtTacticsOverlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 6;
+  pointer-events: none;
+  overflow: visible;
+}
+.courtTacticsOverlay.is-draw {
+  z-index: 8;
+  pointer-events: auto;
+}
+.courtTacticsHitter {
+  position: absolute;
+  z-index: 9;
+  width: 34px;
+  height: 34px;
+  margin: 0;
+  padding: 0;
+  border: 2px solid #fff7ed;
+  border-radius: 999px;
+  background: #f97316;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 800;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  cursor: grab;
+}
+.courtTacticsShadow {
+  fill: rgba(226, 232, 240, 0.28);
+  stroke: rgba(248, 250, 252, 0.45);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.courtTacticsDefendArrow {
+  stroke: #fde68a;
+  stroke-width: 2.5;
+  stroke-dasharray: 7 5;
+  fill: none;
+}
+.courtTacticsInk,
+.courtTacticsInkArrow {
+  stroke: #f8fafc;
+  stroke-width: 0.8;
+  fill: none;
+}
+.courtTacticsHitter circle {
+  fill: #f97316;
+  stroke: #fff7ed;
+  stroke-width: 0.4;
+}
+.courtTacticsHitter text {
+  fill: #fff;
+  font-size: 3.2px;
+  font-weight: 800;
+}
+.courtTacticsBar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  padding: 4px 2px 2px;
+}
+.courtTacticsBar button {
+  min-height: 28px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid #334155;
+  background: transparent;
+  color: #e2e8f0;
+  font-size: 11px;
+  font-weight: 700;
+}
+.courtTacticsBar button.is-on,
+.matchCourtTacticsBtn.is-active {
+  background: #1e293b;
+  border-color: #f8fafc;
+}
+.matchCourtBoard--tactics .matchCourtAbsLayer--pick .matchChipSlot--abs {
+  z-index: 7;
+}
+
 

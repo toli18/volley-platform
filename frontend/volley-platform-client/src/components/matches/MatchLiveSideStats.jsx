@@ -285,16 +285,7 @@ export default function MatchLiveSideStats({
       </button>
     ) : null;
 
-  const boardBtn = onOpenBoard ? (
-    <button
-      type="button"
-      className="matchLiveStatBtn matchLiveSideBtn matchLiveStatBtn--board"
-      onClick={onOpenBoard}
-      title="Тактическа дъска"
-    >
-      Дъска
-    </button>
-  ) : null;
+  void onOpenBoard;
 
   return (
     <div className={`matchLiveCourtRow matchLiveCourtRow--sides${analyticsRight ? " matchLiveCourtRow--analytics" : ""}`}>
@@ -360,7 +351,6 @@ export default function MatchLiveSideStats({
       <div className="matchLiveSideCol matchLiveSideCol--right" role="group" aria-label="Смени и дъска">
         {subBtn}
         {doubleSubBtn}
-        {boardBtn}
         {analyticsRight}
       </div>
       {onSub ? (

@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import RadialStatMenu from "./RadialStatMenu";
+import CourtTacticsOverlay from "./CourtTacticsOverlay";
 import { hitRadialTarget } from "./radialStatHit";
 import { isFrontRole, nearestZone, playerCourtPosition, positionChipShape, rallySetterZone, rallyZonePositions, roleChipLabel, roleChipShape, zonePosition } from "../../utils/matchCourtLayout";
 import { findStatGroup, isLiberoPlayer } from "../../utils/matchStatActions";
 import { alignmentStatusBg, checkFormationAlignment, clampCourtPct } from "../../utils/matchOverlap";
 import { positionColor, positionShort, shortPlayerName } from "../../utils/matchPositions";
+import { logicalToViewY, viewToLogicalY } from "../../utils/courtViewMap";
 
 const LONG_PRESS_MS = 380;
 const ZONES = [4, 3, 2, 5, 6, 1];
@@ -52,6 +54,7 @@ export default function MatchCourt({
   onRadialClose,
   onRadialBack,
   formByAthlete = null,
+  tacticsMode = false,
 }) {
   const byZone = {};
   for (const s of slots) {
@@ -62,9 +65,16 @@ export default function MatchCourt({
   const isTactical = layout === "tactical";
   const layoutPhase = isTactical ? rallyPhase || phase || "serve" : "grid";
   const rallyLayout = layoutPhase === "attack" || layoutPhase === "block_defense";
-  const freeMove = Boolean(positionEditable && isTactical);
-  const radialOn = Boolean(radialEnabled && onRadialOpen && isTactical && !freeMove);
-  const canInteract = Boolean(editable || onZoneClick || rearrangeable || freeMove || radialOn);
+  const freeMove = Boolean(positionEditable && isTactical && !tacticsMode);
+  const radialOn = Boolean(radialEnabled && onRadialOpen && isTactical && !freeMove && !tacticsMode);
+  const [tacticsTool, setTacticsTool] = useState("move");
+  const [shadowOn, setShadowOn] = useState(true);
+  const [arrowsOn, setArrowsOn] = useState(true);
+  const [hitter, setHitter] = useState({ x: 62, y: -18 });
+  const [tacticsPositions, setTacticsPositions] = useState(null);
+  const [drawings, setDrawings] = useState([]);
+  const tacticsDragRef = useRef(null);
+  const canInteract = Boolean(editable || onZoneClick || rearrangeable || freeMove || radialOn || tacticsMode);
   const radialGesture = useRef(null);
   const radialCommitLock = useRef(false);
   const radialOpenRef = useRef(Boolean(radial));
@@ -134,8 +144,77 @@ export default function MatchCourt({
   const frozenPositionsRef = useRef(null);
   const menuOpen = Boolean(radial);
   if (!menuOpen) frozenPositionsRef.current = resolvedPositions;
-  const chipPositions = menuOpen && frozenPositionsRef.current ? frozenPositionsRef.current : resolvedPositions;
+  const liveChipPositions = menuOpen && frozenPositionsRef.current ? frozenPositionsRef.current : resolvedPositions;
+  const chipPositions = tacticsMode && tacticsPositions ? tacticsPositions : liveChipPositions;
   const settingZone = layoutPhase === "attack" && setterDug ? rallySetterZone({ slots, setterDug, rotation }) : null;
+
+  useEffect(() => {
+    if (!tacticsMode) {
+      setTacticsPositions(null);
+      setDrawings([]);
+      setTacticsTool("move");
+      tacticsDragRef.current = null;
+      return;
+    }
+    setTacticsPositions((prev) => prev || resolvedPositions);
+  }, [tacticsMode, resolvedPositions]);
+
+  useEffect(() => {
+    if (!tacticsMode || tacticsTool !== "move") return undefined;
+    const place = (e) => {
+      const zone = tacticsDragRef.current;
+      if (zone == null) return;
+      const pct = pctFromEvent(e);
+      if (!pct) return;
+      const next = clampCourtPct(pct.x, pct.y);
+      setTacticsPositions((prev) => ({ ...(prev || resolvedPositions), [zone]: next }));
+    };
+    const onMove = (e) => {
+      place(e);
+    };
+    const onUp = (e) => {
+      place(e);
+      tacticsDragRef.current = null;
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tacticsMode, tacticsTool, resolvedPositions]);
+
+  const blockerZones = ZONES.filter((zone) => byZone[zone])
+    .slice()
+    .sort((a, b) => (chipPositions[a]?.y ?? 50) - (chipPositions[b]?.y ?? 50))
+    .slice(0, 3);
+  const blockerXs = blockerZones.map((zone) => chipPositions[zone]?.x ?? 50);
+  const defenders = ZONES.filter((zone) => byZone[zone] && !blockerZones.includes(zone)).map((zone) => chipPositions[zone] || { x: 50, y: 60 });
+
+  const applyBlockPreset = (kind) => {
+    const zones = blockerZones.slice().sort((a, b) => (chipPositions[a]?.x ?? 0) - (chipPositions[b]?.x ?? 0));
+    if (zones.length < 2) return;
+    const next = { ...(tacticsPositions || resolvedPositions) };
+    const y = 11;
+    if (kind === "line") {
+      const start = Math.min(76, Math.max(18, hitter.x - 12));
+      zones.forEach((zone, idx) => {
+        next[zone] = { x: start + idx * 12, y };
+      });
+    } else if (kind === "diagonal") {
+      zones.forEach((zone, idx) => {
+        next[zone] = { x: 22 + idx * 22, y: 10 + idx * 2 };
+      });
+    } else {
+      zones.forEach((zone, idx) => {
+        next[zone] = { x: idx === zones.length - 1 ? 78 : 28 + idx * 12, y };
+      });
+    }
+    setTacticsPositions(next);
+  };
 
   const alignment = useMemo(() => {
     if (!showAlignment && !freeMove) return null;
@@ -183,8 +262,9 @@ export default function MatchCourt({
     const rect = el.getBoundingClientRect();
     if (!rect.width || !rect.height) return null;
     const x = ((e.clientX - rect.left) / rect.width) * 100;
-    const y = ((e.clientY - rect.top) / rect.height) * 100;
-    return clampCourtPct(x, y);
+    const topPct = ((e.clientY - rect.top) / rect.height) * 100;
+    if (!isTactical) return clampCourtPct(x, topPct);
+    return { x: Math.min(100, Math.max(0, x)), y: viewToLogicalY(topPct) };
   };
 
   /** Pick chip by visual screen position (nearest center). */
@@ -339,7 +419,8 @@ export default function MatchCourt({
       const pct = pctFromEvent(e);
       const z = dragZoneRef.current ?? startZone.current;
       if (pct && z != null) {
-        const next = { zone: Number(z), x: pct.x, y: pct.y };
+        const clamped = clampCourtPct(pct.x, pct.y);
+        const next = { zone: Number(z), x: clamped.x, y: clamped.y };
         livePosRef.current = next;
         setLivePos(next);
       }
@@ -615,12 +696,14 @@ export default function MatchCourt({
           ? positionShort(player.position)
           : null;
     const pos = chipPositions[zone] || { x: 50, y: 50 };
+    const viewY = isTactical ? logicalToViewY(pos.y) : pos.y;
     const stackZ = isDrag ? 40 : isActive ? 30 : 10 + Math.round(Number(pos.y) || 50);
+    const edgeRight = isTactical && Number(pos.x) >= 72;
 
     const style = isTactical
       ? {
           left: `${pos.x}%`,
-          top: `${pos.y}%`,
+          top: `${viewY}%`,
           zIndex: stackZ,
           transition:
             freeMove || isDrag || menuOpen
@@ -637,9 +720,17 @@ export default function MatchCourt({
           },
           role: canInteract ? "button" : undefined,
           tabIndex: canInteract ? 0 : undefined,
-          ...(freeMove
+          ...(freeMove || (tacticsMode && tacticsTool === "move")
             ? {
-                onPointerDown: (e) => onPointerDown(zone, e),
+                onPointerDown: (e) => {
+                  if (tacticsMode) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    tacticsDragRef.current = zone;
+                    return;
+                  }
+                  onPointerDown(zone, e);
+                },
                 onPointerMove: (e) => onPointerMove(zone, e),
                 onPointerUp: (e) => onPointerUp(zone, e),
                 onPointerCancel: onLayerPointerCancel,
@@ -663,6 +754,8 @@ export default function MatchCourt({
         }${isServe ? " matchChipSlot--serve" : ""}${isDrag ? " matchChipSlot--drag" : ""}${
           isHover ? " matchChipSlot--drop" : ""
         }${front && player ? " matchChipSlot--front" : ""}${!front && player ? " matchChipSlot--back" : ""}${
+          edgeRight ? " matchChipSlot--edgeRight" : ""
+        }${
           isFault ? " matchChipSlot--fault" : ""
         }${isWarn ? " matchChipSlot--tight" : ""}${
           radialOn && radial && Number(radial.zone) !== zone ? " matchChipSlot--dim" : ""
@@ -726,7 +819,7 @@ export default function MatchCourt({
     <div
       className={`matchCourtBoard${isPro ? " matchCourtBoard--pro" : ""}${
         isTactical ? " matchCourtBoard--tactical" : ""
-      } matchCourtBoard--${size}`}
+      }${tacticsMode ? " matchCourtBoard--tactics" : ""} matchCourtBoard--${size}`}
     >
       {(title || subtitle) && isPro ? (
         <div className="matchCourtBoardHead">
@@ -752,7 +845,7 @@ export default function MatchCourt({
 
       <div className={`matchCourtStage${isTactical ? " matchCourtStage--perspective" : ""}`}>
         <div className={`matchCourtPlane${isTactical ? " matchCourtPlane--3d" : ""}`}>
-          <div className="matchCourtNetComplex" aria-hidden>
+          <div className={`matchCourtNetComplex${isTactical ? " matchCourtNetComplex--infield" : ""}`} aria-hidden>
             <span className="matchCourtNetPost matchCourtNetPost--l" />
             <span className="matchCourtNetMesh" />
             <span className="matchCourtNetPost matchCourtNetPost--r" />
@@ -766,7 +859,10 @@ export default function MatchCourt({
             }`}
           >
             <div className="matchCourtGridlines" aria-hidden />
+            {isTactical ? <div className="matchCourtOppZone" aria-hidden /> : null}
+            {isTactical ? <div className="matchCourtNetLine" aria-hidden /> : null}
             <div className="matchCourtAttackLine" aria-hidden />
+            {isTactical ? <div className="matchCourtAttackLine matchCourtAttackLine--ours" aria-hidden /> : null}
             <div className="matchCourtWatermark" aria-hidden>
               <span>VOLLEY COACH</span>
               <span>
@@ -784,9 +880,9 @@ export default function MatchCourt({
                     <line
                       key={`f-${f.a}-${f.b}`}
                       x1={a.x}
-                      y1={a.y}
+                      y1={logicalToViewY(a.y)}
                       x2={b.x}
-                      y2={b.y}
+                      y2={logicalToViewY(b.y)}
                       className="matchCourtAlignLine matchCourtAlignLine--fault"
                     />
                   );
@@ -799,9 +895,9 @@ export default function MatchCourt({
                     <line
                       key={`w-${f.a}-${f.b}`}
                       x1={a.x}
-                      y1={a.y}
+                      y1={logicalToViewY(a.y)}
                       x2={b.x}
-                      y2={b.y}
+                      y2={logicalToViewY(b.y)}
                       className="matchCourtAlignLine matchCourtAlignLine--warn"
                     />
                   );
@@ -819,6 +915,19 @@ export default function MatchCourt({
                 onPointerCancel={onLayerPointerCancel}
               >
                 {zonesPaintOrder.map((z) => renderSlot(z))}
+                {tacticsMode ? (
+                  <CourtTacticsOverlay
+                    hitter={hitter}
+                    onHitterChange={setHitter}
+                    blockers={blockerXs}
+                    defenders={defenders}
+                    shadowOn={shadowOn}
+                    arrowsOn={arrowsOn}
+                    tool={tacticsTool}
+                    drawings={drawings}
+                    onDrawingsChange={setDrawings}
+                  />
+                ) : null}
               </div>
             ) : (
               <>
@@ -848,6 +957,45 @@ export default function MatchCourt({
           </div>
         </div>
       </div>
+
+      {tacticsMode ? (
+        <div className="courtTacticsBar" role="toolbar" aria-label="Блок и защита">
+          <button type="button" className={shadowOn ? "is-on" : ""} aria-pressed={shadowOn} onClick={() => setShadowOn((on) => !on)}>
+            Блок-сянка
+          </button>
+          <button type="button" className={arrowsOn ? "is-on" : ""} aria-pressed={arrowsOn} onClick={() => setArrowsOn((on) => !on)}>
+            Стрелки защита
+          </button>
+          {[
+            ["move", "Мести"],
+            ["pencil", "Молив"],
+            ["arrow", "Стрелка"],
+          ].map(([id, label]) => (
+            <button key={id} type="button" className={tacticsTool === id ? "is-on" : ""} aria-pressed={tacticsTool === id} onClick={() => setTacticsTool(id)}>
+              {label}
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() => {
+              setDrawings([]);
+              setHitter({ x: 62, y: -18 });
+              setTacticsPositions(resolvedPositions);
+            }}
+          >
+            Изчисти
+          </button>
+          <button type="button" onClick={() => applyBlockPreset("line")}>
+            Линия
+          </button>
+          <button type="button" onClick={() => applyBlockPreset("diagonal")}>
+            Диагонал
+          </button>
+          <button type="button" onClick={() => applyBlockPreset("seam")}>
+            Процеп
+          </button>
+        </div>
+      ) : null}
 
       {alignUi ? (
         <div className={`matchCourtAlignStatus matchCourtAlignStatus--${alignUi.tone}`} role="status">
