@@ -10823,8 +10823,8 @@ button.matchChipSlot:not(:disabled) {
   align-content: start;
 }
 .matchLiveSideSelected {
-  justify-content: center;
-  text-align: center;
+  justify-content: flex-start;
+  text-align: left;
 }
 .matchLiveSideEvents {
   max-height: 120px;
@@ -11983,6 +11983,8 @@ body:has(.publicWatchPage--fs) {
   display: flex;
   gap: 6px;
   align-items: center;
+  width: 100%;
+  min-width: 0;
   padding: 6px 8px;
   border-radius: 8px;
   background: #1e293b;
@@ -11990,6 +11992,14 @@ body:has(.publicWatchPage--fs) {
   font-weight: 700;
   font-size: 12px;
   border: 1px solid transparent;
+}
+.matchLiveSelectedName {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
 }
 .matchLiveSelected.is-picked {
   background: #7f1d1d;
@@ -15301,8 +15311,10 @@ body:has(.publicWatchPage--fs) {
   }
 }
 
-.matchLiveCourtRow--radial {
-  grid-template-columns: minmax(0, 1fr);
+.matchLivePage .matchLiveCourtRow.matchLiveCourtRow--radial,
+.publicWatchPage .matchLiveCourtRow.matchLiveCourtRow--radial,
+.matchLiveCourtRow.matchLiveCourtRow--radial {
+  grid-template-columns: minmax(0, 1fr) !important;
   gap: 8px;
 }
 .matchLiveTeamBar {
@@ -15337,16 +15349,61 @@ body:has(.publicWatchPage--fs) {
   border-color: #f59e0b;
   color: #111827;
 }
+.matchCourtField--menuOpen .matchChipSlot--dim,
+.matchCourtBoard--tactical .matchCourtAbsLayer--pick .matchChipSlot--abs.matchChipSlot--dim {
+  opacity: 0.45;
+  pointer-events: none;
+}
 .radialStatMenu {
   position: absolute;
   inset: 0;
-  z-index: 45;
+  z-index: 70;
   pointer-events: none;
+}
+.radialStatMenuDisc {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 999px;
+  background: rgba(8, 15, 28, 0.72);
+  border: 1px solid rgba(226, 232, 240, 0.28);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.48);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  pointer-events: none;
+}
+.radialStatMenuHub {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 72px;
+  color: #f8fafc;
+  font-size: 11px;
+  font-weight: 800;
+  pointer-events: none;
+  text-align: center;
+}
+.radialStatMenuBack {
+  pointer-events: auto;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 999px;
+  background: #1e293b;
+  color: #f8fafc;
+  font-size: 20px;
+  line-height: 1;
+  touch-action: none;
 }
 .radialStatMenuBtn {
   position: absolute;
-  width: 52px;
-  height: 52px;
+  z-index: 3;
+  width: 48px;
+  height: 48px;
   min-width: 44px;
   min-height: 44px;
   transform: translate(-50%, -50%);
@@ -15363,15 +15420,73 @@ body:has(.publicWatchPage--fs) {
   touch-action: none;
 }
 .radialStatMenuBtn--grade {
-  font-size: 16px;
+  font-size: 18px;
 }
-.radialStatMenuBtn--good {
+.radialStatMenu .radialStatMenuBtn--good,
+.radialStatMenu .radialStatMenuBtn--good:hover {
   background: #15803d;
+  color: #f8fafc;
 }
-.radialStatMenuBtn--bad {
+.radialStatMenu .radialStatMenuBtn--plus,
+.radialStatMenu .radialStatMenuBtn--plus:hover {
+  background: #0f766e;
+  color: #f8fafc;
+}
+.radialStatMenu .radialStatMenuBtn--neutral,
+.radialStatMenu .radialStatMenuBtn--neutral:hover {
+  background: #334155;
+  color: #f8fafc;
+}
+.radialStatMenu .radialStatMenuBtn--minus,
+.radialStatMenu .radialStatMenuBtn--minus:hover {
+  background: #d97706;
+  color: #111827;
+}
+.radialStatMenu .radialStatMenuBtn--bad,
+.radialStatMenu .radialStatMenuBtn--bad:hover {
   background: #b91c1c;
+  color: #f8fafc;
+}
+.radialStatMenu .radialStatMenuBtn--group,
+.radialStatMenu .radialStatMenuBtn--group:hover,
+.radialStatMenu .radialStatMenuBack,
+.radialStatMenu .radialStatMenuBack:hover {
+  background: #0f172a;
+  color: #f8fafc;
 }
 .radialStatMenuBtn.is-active {
   outline: 3px solid #fbbf24;
   outline-offset: 1px;
+}
+.matchLiveTopActions .matchCourtMoveBtn {
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+}
+@media (orientation: portrait) {
+  .matchLivePage .matchCourtStage--perspective,
+  .publicWatchPage .matchCourtStage--perspective {
+    padding-top: 2px;
+  }
+  .matchLivePage .matchCourtBoardHead,
+  .publicWatchPage .matchCourtBoardHead {
+    padding-bottom: 6px;
+  }
+  .coachMobileShell--matchLive .matchLivePage:not(.matchLivePage--fs) .matchLiveCourtMain {
+    align-content: stretch;
+  }
+  .coachMobileShell--matchLive .matchLivePage:not(.matchLivePage--fs) .matchCourtBoard--md,
+  .coachMobileShell--matchLive .matchLivePage:not(.matchLivePage--fs) .matchCourtBoard--lg {
+    justify-content: flex-start;
+  }
+  .coachMobileShell--matchLive .matchLivePage:not(.matchLivePage--fs) .matchCourtBoard--md .matchCourtField--tactical,
+  .coachMobileShell--matchLive .matchLivePage:not(.matchLivePage--fs) .matchCourtBoard--lg .matchCourtField--tactical,
+  .matchLivePage:not(.matchLivePage--fs) .matchCourtBoard--md .matchCourtField--tactical,
+  .matchLivePage:not(.matchLivePage--fs) .matchCourtBoard--lg .matchCourtField--tactical {
+    width: 100% !important;
+    max-height: none !important;
+    min-height: 0 !important;
+    height: auto !important;
+  }
 }

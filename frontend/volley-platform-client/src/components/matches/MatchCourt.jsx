@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import RadialStatMenu from "./RadialStatMenu";
 import { hitRadialTarget } from "./radialStatHit";
 import { isFrontRole, nearestZone, playerCourtPosition, positionChipShape, roleChipLabel, roleChipShape, zonePosition } from "../../utils/matchCourtLayout";
-import { findStatGroup } from "../../utils/matchStatActions";
+import { findStatGroup, isLiberoPlayer } from "../../utils/matchStatActions";
 import { alignmentStatusBg, checkFormationAlignment, clampCourtPct } from "../../utils/matchOverlap";
 import { positionColor, positionShort, shortPlayerName } from "../../utils/matchPositions";
 
@@ -45,8 +45,7 @@ export default function MatchCourt({
   onRadialAction,
   onRadialHover,
   onRadialClose,
-  moveToggle = false,
-  onToggleMove,
+  onRadialBack,
 }) {
   const byZone = {};
   for (const s of slots) {
@@ -263,7 +262,18 @@ export default function MatchCourt({
     const onMove = (e) => {
       if (!radialGesture.current) return;
       if (radialGesture.current.pointerId != null && e.pointerId !== radialGesture.current.pointerId) return;
-      radialHoverRef.current?.(hitRadialTarget(e.clientX, e.clientY));
+      const hit = hitRadialTarget(e.clientX, e.clientY);
+      const gesture = radialGesture.current;
+      if (hit?.kind === "group" && !gesture.groupPicked) {
+        gesture.groupPicked = hit.groupId;
+        gesture.gradeArmed = false;
+        gesture.sx = e.clientX;
+        gesture.sy = e.clientY;
+      } else if (gesture.groupPicked && !gesture.gradeArmed && gesture.sx != null) {
+        const dist = Math.hypot(e.clientX - gesture.sx, e.clientY - gesture.sy);
+        if (dist > 14) gesture.gradeArmed = true;
+      }
+      radialHoverRef.current?.(hit);
     };
     const onUp = (e) => {
       if (!radialGesture.current) return;
@@ -356,6 +366,7 @@ export default function MatchCourt({
     if (!gesture) return;
     const hit = e ? hitRadialTarget(e.clientX, e.clientY) : null;
     if (hit?.kind === "action" && hit.action) {
+      if (gesture.groupPicked && !gesture.gradeArmed) return;
       radialCommitLock.current = true;
       radialActionRef.current?.(hit.action);
       return;
@@ -384,10 +395,11 @@ export default function MatchCourt({
     e.preventDefault();
     const zone = findZoneAtClient(e.clientX, e.clientY);
     if (radialOn) {
-      if (zone == null) {
+      if (radialOpenRef.current) {
         onRadialClose?.();
         return;
       }
+      if (zone == null) return;
       openRadialFromZone(zone, e);
       return;
     }
@@ -619,7 +631,9 @@ export default function MatchCourt({
           isHover ? " matchChipSlot--drop" : ""
         }${front && player ? " matchChipSlot--front" : ""}${!front && player ? " matchChipSlot--back" : ""}${
           isFault ? " matchChipSlot--fault" : ""
-        }${isWarn ? " matchChipSlot--tight" : ""}`}
+        }${isWarn ? " matchChipSlot--tight" : ""}${
+          radialOn && radial && Number(radial.zone) !== zone ? " matchChipSlot--dim" : ""
+        }`}
         data-zone={zone}
         style={style}
         {...interactiveProps}
@@ -665,19 +679,6 @@ export default function MatchCourt({
         </div>
       ) : null}
 
-      {moveToggle ? (
-        <div className="matchCourtMoveBar">
-          <button
-            type="button"
-            className={`matchCourtMoveBtn${freeMove ? " is-active" : ""}`}
-            aria-pressed={freeMove}
-            onClick={() => onToggleMove?.()}
-          >
-            Мести позиции
-          </button>
-        </div>
-      ) : null}
-
       {freeMove ? (
         <p className="matchCourtHint">
           {layoutPhase === "serve"
@@ -703,7 +704,9 @@ export default function MatchCourt({
 
           <div
             ref={planeRef}
-            className={`matchCourtField${isTactical ? " matchCourtField--tactical" : ""}`}
+            className={`matchCourtField${isTactical ? " matchCourtField--tactical" : ""}${
+              radialOn && radial ? " matchCourtField--menuOpen" : ""
+            }`}
           >
             <div className="matchCourtGridlines" aria-hidden />
             <div className="matchCourtAttackLine" aria-hidden />
@@ -772,11 +775,17 @@ export default function MatchCourt({
                 y={radial.y}
                 phase={layoutPhase}
                 zone={radial.zone}
+                role={
+                  isLiberoPlayer(byZone[radial.zone])
+                    ? "L"
+                    : byZone[radial.zone]?.role || byZone[radial.zone]?.position || null
+                }
                 activeGroup={radial.activeGroup}
                 courtRef={planeRef}
                 hoverAction={hoverAction}
                 onGroup={onRadialGroup}
                 onAction={commitRadialAction}
+                onBack={onRadialBack}
               />
             ) : null}
           </div>

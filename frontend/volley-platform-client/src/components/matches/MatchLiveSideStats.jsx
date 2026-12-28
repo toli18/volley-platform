@@ -306,7 +306,7 @@ export default function MatchLiveSideStats({
             <>
               <span className="matchLiveSelectedMark">Избран</span>
               <span className="matchLiveSelectedJersey">#{selected.jersey_number}</span>
-              <span>{shortPlayerName(selected.athlete_name)}</span>
+              <span className="matchLiveSelectedName">{selected.athlete_name}</span>
               {selected.role || selected.position ? (
                 <span className="matchLiveSelectedRole">
                   {positionShort(selected.position || selected.role)}

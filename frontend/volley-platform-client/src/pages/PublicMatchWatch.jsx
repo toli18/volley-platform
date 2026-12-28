@@ -3,7 +3,7 @@ import { useParams, useSearchParams } from "react-router-dom";
 
 import MatchCourt from "../components/matches/MatchCourt";
 import MatchLiveSideStats from "../components/matches/MatchLiveSideStats";
-import { actionAffectsScore, findStatGroup } from "../utils/matchStatActions";
+import { actionAffectsScore, findStatGroup, isLiberoPlayer } from "../utils/matchStatActions";
 import axiosInstance from "../utils/apiClient";
 import { API_PATHS } from "../utils/apiPaths";
 import { formatServerToast, needsUndoConfirm, useLiveCourtPositions } from "../utils/liveCourtPositions";
@@ -405,6 +405,19 @@ export default function PublicMatchWatch() {
             <button type="button" className="publicWatchFsBtn" disabled={busy || !canWrite} onClick={undo}>
               Undo
             </button>
+            {canEditPositions && Boolean(mset) && mset.status !== "finished" ? (
+              <button
+                type="button"
+                className={`publicWatchFsBtn matchCourtMoveBtn${moveMode ? " is-active" : ""}`}
+                aria-pressed={moveMode}
+                onClick={() => {
+                  closeRadial();
+                  setMoveMode((on) => !on);
+                }}
+              >
+                Мести
+              </button>
+            ) : null}
             <button type="button" className="publicWatchFsBtn" onClick={toggleFullscreen}>
               <span className="matchLiveBtnFull">{fullscreen ? "Изход от пълен екран" : "Пълен екран"}</span>
               <span className="matchLiveBtnShort" aria-hidden>
@@ -552,11 +565,6 @@ export default function PublicMatchWatch() {
           positionEditable={positionEditOn && Boolean(mset) && mset.status !== "finished"}
           positionOverrides={positionOverrides}
           showAlignment={positionEditOn}
-          moveToggle={canEditPositions && Boolean(mset) && mset.status !== "finished"}
-          onToggleMove={() => {
-            closeRadial();
-            setMoveMode((on) => !on);
-          }}
           onPositionsChange={(next) => {
             onPositionsChange(posKey, next);
           }}
@@ -564,7 +572,8 @@ export default function PublicMatchWatch() {
           radialEnabled={canWrite && !positionEditOn}
           hoverAction={radialHover}
           onRadialOpen={(next) => {
-            const directServe = activePhase === "serve" && Number(next.zone) === 1;
+            const tapped = (state.court || []).find((p) => Number(p.athlete_id) === Number(next.athleteId));
+            const directServe = activePhase === "serve" && Number(next.zone) === 1 && !isLiberoPlayer(tapped);
             setSelectedId(next.athleteId);
             setRadialHover(null);
             setRadial({
@@ -574,6 +583,9 @@ export default function PublicMatchWatch() {
           }}
           onRadialGroup={(groupId) => {
             setRadial((cur) => (cur ? { ...cur, activeGroup: groupId } : cur));
+          }}
+          onRadialBack={() => {
+            setRadial((cur) => (cur ? { ...cur, activeGroup: null } : cur));
           }}
           onRadialHover={(hit) => {
             if (!hit) {

@@ -7,6 +7,7 @@ import {
   MATCH_ACTION_LABEL,
   actionAffectsScore,
   findStatGroup,
+  isLiberoPlayer,
 } from "../../utils/matchStatActions";
 import axiosInstance from "../../utils/apiClient";
 import { API_PATHS } from "../../utils/apiPaths";
@@ -742,6 +743,22 @@ export default function CoachMatchLive() {
                 Стат.
               </span>
             </button>
+            {canEditPositions && Boolean(mset) && mset.status === "in_progress" && !viewOnly && !matchDone ? (
+              <button
+                type="button"
+                className={`matchLiveStatsOpenBtn matchCourtMoveBtn${moveMode ? " is-active" : ""}`}
+                aria-pressed={moveMode}
+                onClick={() => {
+                  closeRadial();
+                  setMoveMode((on) => !on);
+                }}
+              >
+                <span className="matchLiveBtnFull">Мести позиции</span>
+                <span className="matchLiveBtnShort" aria-hidden>
+                  Мести
+                </span>
+              </button>
+            ) : null}
             <button type="button" className="matchLiveStatsOpenBtn" onClick={toggleFullscreen}>
               <span className="matchLiveBtnFull">{fullscreen ? "Изход екран" : "Пълен екран"}</span>
               <span className="matchLiveBtnShort" aria-hidden>
@@ -1011,11 +1028,6 @@ export default function CoachMatchLive() {
           positionEditable={positionEditOn && Boolean(mset) && mset.status === "in_progress" && !viewOnly && !matchDone}
           positionOverrides={positionOverrides}
           showAlignment={positionEditOn}
-          moveToggle={canEditPositions && Boolean(mset) && mset.status === "in_progress" && !viewOnly && !matchDone}
-          onToggleMove={() => {
-            closeRadial();
-            setMoveMode((on) => !on);
-          }}
           onPositionsChange={(next) => {
             onPositionsChange(posKey, next);
           }}
@@ -1023,7 +1035,8 @@ export default function CoachMatchLive() {
           radialEnabled={playing && !positionEditOn}
           hoverAction={radialHover}
           onRadialOpen={(next) => {
-            const directServe = activePhase === "serve" && Number(next.zone) === 1;
+            const tapped = (state.court || []).find((p) => Number(p.athlete_id) === Number(next.athleteId));
+            const directServe = activePhase === "serve" && Number(next.zone) === 1 && !isLiberoPlayer(tapped);
             setSelectedId(next.athleteId);
             setRadialHover(null);
             setRadial({
@@ -1033,6 +1046,9 @@ export default function CoachMatchLive() {
           }}
           onRadialGroup={(groupId) => {
             setRadial((cur) => (cur ? { ...cur, activeGroup: groupId } : cur));
+          }}
+          onRadialBack={() => {
+            setRadial((cur) => (cur ? { ...cur, activeGroup: null } : cur));
           }}
           onRadialHover={(hit) => {
             if (!hit) {

@@ -206,15 +206,37 @@ export function actionEnabledForPhase(ctx, phase) {
   return true;
 }
 
-export function personalGroupsForPhase(phase, { zone = null } = {}) {
-  const groups = MATCH_PERSONAL_STAT_GROUPS.filter((g) => actionEnabledForPhase(g.ctx, phase));
-  if (phase === "serve" && Number(zone) === 1) {
+export function isLiberoRole(role) {
+  const key = String(role || "").toUpperCase();
+  return key === "L" || key === "Л";
+}
+
+export function isLiberoPlayer(player) {
+  return isLiberoRole(player?.role) || isLiberoRole(player?.position);
+}
+
+export function personalGroupsForPhase(phase, { zone = null, role = null } = {}) {
+  let groups = MATCH_PERSONAL_STAT_GROUPS.filter((g) => actionEnabledForPhase(g.ctx, phase));
+  if (isLiberoRole(role)) {
+    groups = groups.filter((g) => g.id !== "serve" && g.id !== "block");
+  }
+  if (phase === "serve" && Number(zone) === 1 && !isLiberoRole(role)) {
     return groups.filter((g) => g.id === "serve");
   }
   if (phase === "serve") {
     return groups.filter((g) => g.id !== "serve");
   }
   return groups;
+}
+
+export function gradeTone(grade) {
+  const label = String(grade?.label || "");
+  if (label === "#") return "good";
+  if (label === "+") return "plus";
+  if (label === "0") return "neutral";
+  if (label === "−" || label === "-") return "minus";
+  if (label === "Гр") return "bad";
+  return grade?.tone || "neutral";
 }
 
 export function findStatGroup(groupId) {
