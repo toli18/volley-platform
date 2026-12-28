@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
+import { COACH_TOUCH_LAYOUT_QUERY } from "../navigation/coachTouchLayout";
 import { Button, Card, EmptyState, PageHero } from "../components/ui";
 import { competitionKindLabel, isCompetitionEvent } from "../utils/competitionKinds";
 import {
@@ -156,7 +157,7 @@ export default function Home() {
 
   useEffect(() => {
     if (!showCoachDashboard) return undefined;
-    const mq = window.matchMedia("(max-width: 767px)");
+    const mq = window.matchMedia(COACH_TOUCH_LAYOUT_QUERY);
     const go = () => {
       if (mq.matches) navigate("/coach/today", { replace: true });
     };

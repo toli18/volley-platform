@@ -43,6 +43,9 @@ export function isCoachForeignChromePath(pathname, search = "") {
 }
 
 export function coachForeignPageTitle(pathname) {
+  if (/^\/teams\/[^/]+\/attendance\/?$/.test(pathname)) return "Присъствие";
+  if (/^\/teams\/[^/]+\/report\/?$/.test(pathname)) return "Отчет присъствие";
+  if (pathname.startsWith("/teams/athletes/")) return "Профил на състезател";
   for (const [prefix, title] of FOREIGN_TITLES) {
     if (pathname === prefix || pathname.startsWith(`${prefix}/`)) return title;
   }
@@ -67,6 +70,9 @@ export function coachForeignBackTarget(pathname) {
   }
   if (pathname.startsWith("/club-head")) {
     return "/coach/bvf";
+  }
+  if (/^\/teams\/[^/]+\/(?:attendance|report)\/?$/.test(pathname)) {
+    return "/coach/attendance";
   }
   if (
     pathname.startsWith("/teams") ||

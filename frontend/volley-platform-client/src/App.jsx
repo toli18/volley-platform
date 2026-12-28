@@ -7,6 +7,7 @@ import useCoachMobileForeignChrome from "./hooks/useCoachMobileForeignChrome";
 import useIsCoachMobileShell from "./hooks/useIsCoachMobileShell";
 import "./App.css";
 import "./components/shell/mobileContent.css";
+import "./components/coachMobile/coachTouchLayout.css";
 
 export default function App() {
   const location = useLocation();

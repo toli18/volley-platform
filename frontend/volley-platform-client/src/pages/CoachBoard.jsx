@@ -2,13 +2,13 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "../components/ui";
 import { useToast } from "../components/ToastProvider";
+import { COACH_TOUCH_LAYOUT_QUERY, matchesCoachTouchLayout } from "../navigation/coachTouchLayout";
 
 const CoachBoard3D = lazy(() => import("../components/coachBoard/CoachBoard3D"));
 
 const BOARD_STORAGE_KEY = "vp-coach-board-v1";
 const COURT_WIDTH = 1000;
 const COURT_HEIGHT = 560;
-const MOBILE_BREAKPOINT = 768;
 
 const TEAM_COLORS = {
   a: "#2563eb",
@@ -28,7 +28,7 @@ function getInitialOrientation() {
   } catch {
     // ignore
   }
-  return window.innerWidth < MOBILE_BREAKPOINT ? "portrait" : "landscape";
+  return matchesCoachTouchLayout() ? "portrait" : "landscape";
 }
 
 function getViewportHeight() {
@@ -168,9 +168,7 @@ export default function CoachBoard() {
   const [selectedPlayerId, setSelectedPlayerId] = useState(null);
   const [fullscreen, setFullscreen] = useState(false);
   const [viewMode, setViewMode] = useState("2d"); // "2d" | "3d"
-  const [isMobile, setIsMobile] = useState(() =>
-    typeof window !== "undefined" ? window.innerWidth < MOBILE_BREAKPOINT : false,
-  );
+  const [isMobile, setIsMobile] = useState(() => matchesCoachTouchLayout());
 
   const ratio = orientation === "landscape" ? COURT_WIDTH / COURT_HEIGHT : COURT_HEIGHT / COURT_WIDTH;
 
@@ -186,10 +184,15 @@ export default function CoachBoard() {
   const showRotateBanner = isMobile && orientation === "landscape";
 
   useEffect(() => {
-    const onResize = () => setIsMobile(window.innerWidth < MOBILE_BREAKPOINT);
+    const mq = window.matchMedia(COACH_TOUCH_LAYOUT_QUERY);
+    const onResize = () => setIsMobile(mq.matches);
     onResize();
+    mq.addEventListener("change", onResize);
     window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
+    return () => {
+      mq.removeEventListener("change", onResize);
+      window.removeEventListener("resize", onResize);
+    };
   }, []);
 
   useEffect(() => {

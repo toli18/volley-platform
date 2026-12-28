@@ -5,7 +5,7 @@ import { API_PATHS } from "../utils/apiPaths";
 import { Button, EmptyState, PageHero } from "../components/ui";
 import MobileDrawer from "../components/shell/MobileDrawer";
 import { useToast } from "../components/ToastProvider";
-import useMediaQuery from "../utils/useMediaQuery";
+import useCoachTouchLayout from "../hooks/useCoachTouchLayout";
 import {
   PLAN_BAND_LABELS,
   PLAN_BAND_ORDER,
@@ -77,7 +77,7 @@ export default function Textbook() {
   const [loadingSection, setLoadingSection] = useState(false);
   const [expandedPlanBands, setExpandedPlanBands] = useState(() => new Set());
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const isMobileLayout = useMediaQuery("(max-width: 768px)");
+  const isMobileLayout = useCoachTouchLayout();
 
   const sortedPlanBands = useMemo(() => {
     const byAge = index?.session_plans_by_age || {};

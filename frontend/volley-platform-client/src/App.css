@@ -13835,15 +13835,6 @@ body:has(.publicWatchPage--fs) {
   cursor: not-allowed;
 }
 
-@media (min-width: 768px) {
-  .coachMobileBottomNav {
-    display: none;
-  }
-
-  .coachMobileMain {
-    padding-bottom: 24px;
-  }
-}
 
 /* Drill video player */
 .drillVideoPlayer {
@@ -14571,7 +14562,7 @@ body:has(.publicWatchPage--fs) {
   border-radius: 0;
 }
 
-@media (max-width: 767px) {
+@media (max-width: 1280px), (max-width: 1400px) and (pointer: coarse), (max-width: 1400px) and (hover: none) {
   .appContent--immersive {
     padding: 0;
   }

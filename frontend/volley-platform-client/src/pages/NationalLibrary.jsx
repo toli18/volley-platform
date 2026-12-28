@@ -6,7 +6,7 @@ import { Button, Card, EmptyState, PageHero } from "../components/ui";
 import MobileDrawer from "../components/shell/MobileDrawer";
 import { useToast } from "../components/ToastProvider";
 import { NATIONAL_LIBRARY_AGE_OPTIONS } from "../utils/ageBands";
-import useMediaQuery from "../utils/useMediaQuery";
+import useCoachTouchLayout from "../hooks/useCoachTouchLayout";
 
 const PERIOD_BADGE = {
   prep: "Подготвителен",
@@ -30,7 +30,7 @@ export default function NationalLibrary() {
   const [selectedCycle, setSelectedCycle] = useState(null);
   const [selectedCell, setSelectedCell] = useState({ week: 1, day: 1 });
   const [mesoDrawerOpen, setMesoDrawerOpen] = useState(false);
-  const isMobileLayout = useMediaQuery("(max-width: 768px)");
+  const isMobileLayout = useCoachTouchLayout();
 
   useEffect(() => {
     const band = searchParams.get("ageBand");

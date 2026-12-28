@@ -11,7 +11,7 @@ import MobileDrawer from "../components/shell/MobileDrawer";
 import CoachSpeedFab from "../components/coachMobile/CoachSpeedFab";
 import { Button, Card, EmptyState, Input, Modal, OverflowActionSheet, PageHero } from "../components/ui";
 import { normalizeError } from "../utils/normalizeError";
-import useMediaQuery from "../utils/useMediaQuery";
+import useCoachTouchLayout from "../hooks/useCoachTouchLayout";
 import {
   COMPETITION_KIND_OPTIONS,
   competitionBlockStyle,
@@ -184,7 +184,7 @@ export default function TeamScheduleCalendar() {
   const [kindFilter, setKindFilter] = useState(readStoredKindFilter);
   const [metaLoaded, setMetaLoaded] = useState(false);
   const [calendarView, setCalendarView] = useState("list");
-  const isCalendarShell = useMediaQuery("(max-width: 767px)");
+  const isCalendarShell = useCoachTouchLayout();
   const [filtersOpen, setFiltersOpen] = useState(false);
 
   const [selectedDate, setSelectedDate] = useState("");

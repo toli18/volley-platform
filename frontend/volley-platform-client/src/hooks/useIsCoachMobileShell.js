@@ -1,13 +1,13 @@
 import { useLocation } from "react-router-dom";
 
-import useMediaQuery from "../utils/useMediaQuery";
+import useCoachTouchLayout from "./useCoachTouchLayout";
 
 export function isCoachShellPath(pathname) {
   return pathname === "/coach" || pathname.startsWith("/coach/");
 }
 
 export default function useIsCoachMobileShell() {
-  const isMobile = useMediaQuery("(max-width: 767px)");
+  const isTouchLayout = useCoachTouchLayout();
   const { pathname } = useLocation();
-  return isMobile && isCoachShellPath(pathname);
+  return isTouchLayout && isCoachShellPath(pathname);
 }

@@ -1,0 +1,128 @@
+/* Keep the coach tab bar visible whenever the touch shell is mounted. */
+.appShell--coachMobile .coachMobileBottomNav,
+.appShell--coachMobileForeign .coachMobileBottomNav {
+  display: flex;
+}
+
+.appShell--coachMobile .coachMobileMain {
+  padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+}
+
+.appShell--coachMobile .uiToastStack,
+.appShell--coachMobileForeign .uiToastStack {
+  top: auto;
+  bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+  left: 12px;
+  right: 12px;
+  max-width: none;
+  justify-items: stretch;
+}
+
+.appShell--coachMobile .uiToastItem,
+.appShell--coachMobileForeign .uiToastItem {
+  justify-self: stretch;
+  width: auto;
+}
+
+/* Attendance lives outside /coach and switches to cards on the phone layout. */
+.appShell--coachMobileForeign .teamAttendanceMobile {
+  display: grid;
+  gap: 10px;
+}
+
+.appShell--coachMobileForeign .teamAttendanceDesktop {
+  display: none;
+}
+
+.appShell--coachMobileForeign .teamAttendancePage {
+  padding-bottom: calc(140px + env(safe-area-inset-bottom, 0px));
+}
+
+.appShell--coachMobileForeign .teamAttendanceTopSave,
+.appShell--coachMobileForeign .teamAttendanceBottomSave {
+  display: none;
+}
+
+.appShell--coachMobileForeign .teamAttendanceSaveBar {
+  display: flex;
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(58px + env(safe-area-inset-bottom, 0px));
+  z-index: 84;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  background: rgba(255, 255, 255, 0.96);
+  border-top: 1px solid #e2e8f0;
+  box-shadow: 0 -6px 18px rgba(15, 23, 42, 0.1);
+  backdrop-filter: blur(6px);
+}
+
+.appShell--coachMobile .competitionsFiltersBar,
+.appShell--coachMobileForeign .competitionsFiltersBar {
+  display: flex;
+}
+
+.appShell--coachMobile .competitionsFiltersPanel:not(.is-open),
+.appShell--coachMobileForeign .competitionsFiltersPanel:not(.is-open) {
+  display: none;
+}
+
+.appShell--coachMobile .competitionsNewBtnShort,
+.appShell--coachMobileForeign .competitionsNewBtnShort {
+  display: inline;
+}
+
+.appShell--coachMobile .competitionsNewBtnFull,
+.appShell--coachMobileForeign .competitionsNewBtnFull {
+  display: none;
+}
+
+.appShell--coachMobile .coachMobilePage--schedule .uiPageHero {
+  display: none;
+}
+
+.appShell--coachMobileForeign .mobilePageToolbar {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.appShell--coachMobileForeign .mobileSidebarHost--desktopOnly,
+.appShell--coachMobileForeign .nationalPlannerSidebarHost--desktop,
+.appShell--coachMobileForeign .nationalPlannerTableWrap--desktop,
+.appShell--coachMobileForeign .nationalPlannerScrollHint {
+  display: none !important;
+}
+
+.appShell--coachMobileForeign .methodHubLayout,
+.appShell--coachMobileForeign .nationalPlannerLayout {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  grid-template-columns: 1fr;
+}
+
+.appShell--coachMobileForeign .nationalPlannerMobileWeeks {
+  display: grid !important;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.appShell--coachMobileForeign .textbookToolbar select {
+  flex: 1 1 calc(50% - 4px);
+  min-width: 0;
+}
+
+.appShell--coachMobileForeign .textbookMain {
+  padding: 14px 12px !important;
+}
+
+.appShell--coachMobile .clubHeadPanelTabs,
+.appShell--coachMobileForeign .clubHeadPanelTabs {
+  margin-left: -4px;
+  margin-right: -4px;
+  padding-left: 4px;
+  padding-right: 4px;
+}

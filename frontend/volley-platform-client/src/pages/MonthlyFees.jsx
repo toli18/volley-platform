@@ -11,6 +11,7 @@ import AthleteIdentityFields from "../components/athletes/AthleteIdentityFields"
 import AthleteMembershipChips from "../components/athletes/AthleteMembershipChips";
 import FeesMonthSummaryBar from "../components/fees/FeesMonthSummaryBar";
 import { Button, Card, EmptyState, Input, Modal, PageHero, ResponsiveDataView, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../components/ui";
+import { matchesCoachTouchLayout } from "../navigation/coachTouchLayout";
 import { normalizeError } from "../utils/normalizeError";
 import { AMOUNT_INPUT_PLACEHOLDER, formatMoney } from "../utils/currency";
 import { filterFeesAthletes } from "../utils/feesAthleteSearch";
@@ -165,7 +166,7 @@ export default function MonthlyFees() {
       const coachEl = document.querySelector(`.feesCoachAthleteList [data-athlete-scroll="${id}"]`);
       const mobileEl = document.querySelector(`.feesMobileList [data-athlete-scroll="${id}"]`);
       const desktopEl = document.querySelector(`.feesDesktopTable [data-athlete-scroll="${id}"]`);
-      const preferMobile = isCoachShell || window.matchMedia("(max-width: 720px)").matches;
+      const preferMobile = isCoachShell || matchesCoachTouchLayout();
       const el = coachEl || (preferMobile ? mobileEl || desktopEl : desktopEl || mobileEl);
       el?.scrollIntoView({ behavior: "smooth", block: "center" });
     }, 200);
