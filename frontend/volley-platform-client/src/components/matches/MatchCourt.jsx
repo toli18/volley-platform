@@ -8,6 +8,7 @@ import { findStatGroup, isLiberoPlayer } from "../../utils/matchStatActions";
 import { alignmentStatusBg, checkFormationAlignment, clampCourtPct } from "../../utils/matchOverlap";
 import { positionColor, positionShort, shortPlayerName } from "../../utils/matchPositions";
 import { logicalToViewY, viewToLogicalY } from "../../utils/courtViewMap";
+import { LINE_SPACING, SEAM_SPACING, pickBlockers } from "../../utils/courtTacticsMath";
 
 const LONG_PRESS_MS = 380;
 const ZONES = [4, 3, 2, 5, 6, 1];
@@ -187,31 +188,26 @@ export default function MatchCourt({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tacticsMode, tacticsTool, resolvedPositions]);
 
-  const blockerZones = ZONES.filter((zone) => byZone[zone])
-    .slice()
-    .sort((a, b) => (chipPositions[a]?.y ?? 50) - (chipPositions[b]?.y ?? 50))
-    .slice(0, 3);
-  const blockerXs = blockerZones.map((zone) => chipPositions[zone]?.x ?? 50);
-  const defenders = ZONES.filter((zone) => byZone[zone] && !blockerZones.includes(zone)).map((zone) => chipPositions[zone] || { x: 50, y: 60 });
+  const courtPlayers = ZONES.filter((zone) => byZone[zone]).map((zone) => ({
+    zone,
+    ...(chipPositions[zone] || { x: 50, y: 50 }),
+  }));
 
   const applyBlockPreset = (kind) => {
-    const zones = blockerZones.slice().sort((a, b) => (chipPositions[a]?.x ?? 0) - (chipPositions[b]?.x ?? 0));
-    if (zones.length < 2) return;
+    const picked = pickBlockers(courtPlayers, hitter);
+    if (picked.length < 2) return;
+    const zones = picked.map((row) => row.zone);
     const next = { ...(tacticsPositions || resolvedPositions) };
-    const y = 11;
-    if (kind === "line") {
-      const start = Math.min(76, Math.max(18, hitter.x - 12));
-      zones.forEach((zone, idx) => {
-        next[zone] = { x: start + idx * 12, y };
-      });
-    } else if (kind === "diagonal") {
-      zones.forEach((zone, idx) => {
-        next[zone] = { x: 22 + idx * 22, y: 10 + idx * 2 };
-      });
+    const span = kind === "seam" ? SEAM_SPACING : LINE_SPACING;
+    let left = hitter.x - span / 2;
+    left = Math.min(94 - span, Math.max(6, left));
+    const right = left + span;
+    if (kind === "diagonal") {
+      next[zones[0]] = { x: left, y: 10 };
+      next[zones[1]] = { x: right, y: 14 };
     } else {
-      zones.forEach((zone, idx) => {
-        next[zone] = { x: idx === zones.length - 1 ? 78 : 28 + idx * 12, y };
-      });
+      next[zones[0]] = { x: left, y: 11 };
+      next[zones[1]] = { x: right, y: 11 };
     }
     setTacticsPositions(next);
   };
@@ -919,8 +915,7 @@ export default function MatchCourt({
                   <CourtTacticsOverlay
                     hitter={hitter}
                     onHitterChange={setHitter}
-                    blockers={blockerXs}
-                    defenders={defenders}
+                    players={courtPlayers}
                     shadowOn={shadowOn}
                     arrowsOn={arrowsOn}
                     tool={tacticsTool}
