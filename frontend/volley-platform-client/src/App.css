@@ -15490,3 +15490,449 @@ body:has(.publicWatchPage--fs) {
     height: auto !important;
   }
 }
+
+.matchLivePage .matchLiveCourtRow.matchLiveCourtRow--sides,
+.publicWatchPage .matchLiveCourtRow.matchLiveCourtRow--sides,
+.matchLiveCourtRow.matchLiveCourtRow--sides {
+  grid-template-columns: 104px minmax(0, 1fr) 104px !important;
+  gap: 8px;
+  align-items: start;
+}
+.matchLiveCourtRow--sides .matchLiveSideCol {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 104px;
+  min-width: 96px;
+  max-width: 112px;
+}
+.matchLiveCourtRow--sides .matchLiveSideCol .matchLiveSideBtn {
+  width: 100%;
+  height: 52px;
+  min-height: 48px;
+  max-height: 56px;
+  flex: 0 0 auto;
+  padding: 6px 4px !important;
+  font-size: 12px !important;
+  line-height: 1.15;
+}
+.matchLivePage .matchCourtAbsLayer,
+.publicWatchPage .matchCourtAbsLayer {
+  inset: 10px 24px 12px;
+}
+.matchLivePage .matchCourtStage--perspective,
+.publicWatchPage .matchCourtStage--perspective {
+  padding-top: 12px;
+  margin-top: 4px;
+}
+.matchLivePage .matchCourtNetBall,
+.publicWatchPage .matchCourtNetBall {
+  top: 1px;
+}
+.matchLivePage .matchCourtBoardHead,
+.publicWatchPage .matchCourtBoardHead {
+  padding-bottom: 8px;
+}
+.matchLiveVideoBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.matchLiveVideoDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #64748b;
+  box-shadow: 0 0 0 2px rgba(100, 116, 139, 0.25);
+}
+.matchLiveVideoBtn.is-live .matchLiveVideoDot {
+  background: #22c55e;
+  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.28);
+}
+.matchLiveViewSwitch {
+  display: inline-flex;
+  border: 1px solid #94a3b8;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.matchLiveViewSwitch button {
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 0;
+  background: #0f172a;
+  color: #e2e8f0;
+  font-weight: 700;
+  font-size: 12px;
+}
+.matchLiveViewSwitch button.is-active {
+  background: #38bdf8;
+  color: #0f172a;
+}
+.matchLiveCameraPanel--pip {
+  position: fixed;
+  right: 12px;
+  bottom: 12px;
+  z-index: 2400;
+  width: min(280px, calc(100vw - 24px));
+  margin: 0;
+  padding: 8px;
+  border-radius: 12px;
+  background: #0f172a;
+  border: 1px solid #334155;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.45);
+}
+.matchLiveCameraPanel--pip .matchLiveCameraHead,
+.matchLiveCameraPanel--pip .matchLiveCameraHead a {
+  color: #e2e8f0;
+}
+.matchLiveCameraPanel--pip.is-collapsed {
+  width: min(220px, calc(100vw - 24px));
+}
+.matchLiveCameraPanel--pip .matchLiveCameraVideo {
+  max-height: 158px;
+}
+.matchLiveCameraPipBtn {
+  border: 0;
+  background: transparent;
+  color: #7dd3fc;
+  font-weight: 700;
+  font-size: 12px;
+  padding: 0;
+}
+.coachBoardLiveReturn {
+  display: inline-flex;
+  align-items: center;
+  margin: 8px 12px 0;
+  padding: 8px 12px;
+  border-radius: 999px;
+  background: #0f172a;
+  color: #f8fafc;
+  font-weight: 800;
+  text-decoration: none;
+}
+.coachBoardLiveMeta {
+  font-size: 12px;
+  font-weight: 800;
+  color: #0f172a;
+}
+@media (orientation: landscape) and (min-width: 561px) {
+  .coachMobileShell--matchLive .matchLivePage:not(.matchLivePage--fs) .matchCourtBoard--md .matchCourtField--tactical,
+  .coachMobileShell--matchLive .matchLivePage:not(.matchLivePage--fs) .matchCourtBoard--lg .matchCourtField--tactical,
+  .matchLivePage:not(.matchLivePage--fs) .matchCourtBoard--md .matchCourtField--tactical,
+  .matchLivePage:not(.matchLivePage--fs) .matchCourtBoard--lg .matchCourtField--tactical {
+    width: 100% !important;
+    max-width: none !important;
+    max-height: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+  }
+}
+@media (max-width: 560px) {
+  .matchLivePage .matchLiveCourtRow.matchLiveCourtRow--sides,
+  .publicWatchPage .matchLiveCourtRow.matchLiveCourtRow--sides,
+  .matchLiveCourtRow.matchLiveCourtRow--sides {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .matchLiveCourtRow--sides .matchLiveSideCol {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    order: 1;
+  }
+  .matchLiveCourtRow--sides .matchLiveCourtMain {
+    order: 2;
+  }
+  .matchLiveCourtRow--sides .matchLiveSideCol .matchLiveSideBtn {
+    height: 48px;
+    min-height: 48px;
+    max-height: 48px;
+    flex: 1 1 0;
+  }
+}
+
+.matchChipForm {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 1px;
+  min-width: 34px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 14px;
+  pointer-events: none;
+}
+.matchChipForm--good {
+  background: #166534;
+  color: #dcfce7;
+}
+.matchChipForm--mid {
+  background: #b45309;
+  color: #fffbeb;
+}
+.matchChipForm--bad {
+  background: #991b1b;
+  color: #fee2e2;
+}
+
+.liveKpiBar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 4px 8px;
+  border-radius: 10px;
+  background: #0b1220;
+  color: #e2e8f0;
+  overflow-x: auto;
+}
+.liveKpiItem {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  white-space: nowrap;
+  font-size: 11px;
+}
+.liveKpiItem span {
+  color: #94a3b8;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+.liveKpiItem strong {
+  font-size: 13px;
+}
+.liveKpiItem em {
+  font-style: normal;
+  color: #cbd5e1;
+}
+.liveKpiSync {
+  margin-left: auto;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #14532d;
+  color: #bbf7d0;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+}
+.liveKpiSync.is-local {
+  background: #7c2d12;
+  color: #ffedd5;
+}
+
+.matchLivePage .matchLiveCourtRow.matchLiveCourtRow--analytics {
+  grid-template-columns: 104px minmax(0, 1fr) minmax(196px, 240px) !important;
+}
+.matchLiveCourtRow--analytics .matchLiveSideCol--right {
+  width: auto;
+  min-width: 196px;
+  max-width: 240px;
+}
+.liveTimeoutPanel {
+  display: grid;
+  gap: 8px;
+  margin-top: 4px;
+  padding: 8px;
+  border-radius: 12px;
+  background: #0b1220;
+  color: #e2e8f0;
+  border: 1px solid #24364c;
+}
+.liveTimeoutPanelHead,
+.liveTimeoutRecent li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.liveTimeoutPanelClose {
+  border: 0;
+  background: transparent;
+  color: #7dd3fc;
+  font-weight: 800;
+}
+.liveTimeoutRotations {
+  display: grid;
+  gap: 4px;
+}
+.liveTimeoutRot {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) 36px;
+  gap: 6px;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 800;
+}
+.liveTimeoutRot.is-current {
+  color: #fde68a;
+}
+.liveTimeoutBar {
+  display: block;
+  height: 7px;
+  border-radius: 999px;
+  background: #1e293b;
+  overflow: hidden;
+}
+.liveTimeoutBar span {
+  display: block;
+  height: 100%;
+  background: #38bdf8;
+}
+.liveTimeoutRot.is-current .liveTimeoutBar span {
+  background: #f59e0b;
+}
+.liveTimeoutNote,
+.liveTimeoutRecent p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.35;
+  color: #cbd5e1;
+}
+.liveTimeoutNote strong,
+.liveTimeoutRecent strong {
+  display: block;
+  margin-bottom: 2px;
+  color: #f8fafc;
+  font-size: 11px;
+}
+.liveTimeoutRecent ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.liveTimeoutRecent li {
+  font-size: 11px;
+}
+.liveTimeoutRecent li span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+.liveTimeoutDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #64748b;
+  flex: 0 0 auto;
+}
+.liveTimeoutDot--good { background: #22c55e; }
+.liveTimeoutDot--plus { background: #38bdf8; }
+.liveTimeoutDot--minus { background: #f59e0b; }
+.liveTimeoutDot--bad { background: #ef4444; }
+
+.liveOnCourtTableWrap {
+  overflow-x: auto;
+  border-radius: 10px;
+  background: #0b1220;
+  border: 1px solid #24364c;
+}
+.liveOnCourtTable {
+  width: 100%;
+  border-collapse: collapse;
+  color: #e2e8f0;
+  font-size: 11px;
+}
+.liveOnCourtTable caption {
+  caption-side: top;
+  text-align: left;
+  padding: 6px 8px 2px;
+  font-weight: 800;
+}
+.liveOnCourtTable th,
+.liveOnCourtTable td {
+  padding: 4px 6px;
+  text-align: left;
+  white-space: nowrap;
+}
+.liveOnCourtTable th {
+  color: #94a3b8;
+  font-weight: 800;
+}
+
+.liveMobileDock,
+.liveTimeoutSheet,
+.liveMoreSheet {
+  display: none;
+}
+.liveTimeoutSheetBackdrop {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: rgba(2, 6, 23, 0.55);
+}
+.liveMoreMenu {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 8px;
+  width: min(320px, calc(100vw - 32px));
+  padding: 12px;
+  border-radius: 14px;
+  background: #0f172a;
+}
+.liveMoreMenu button,
+.liveMobileDock button {
+  min-height: 44px;
+  border: 0;
+  border-radius: 10px;
+  background: #1e293b;
+  color: #f8fafc;
+  font-weight: 800;
+}
+
+@media (max-width: 760px) and (orientation: portrait) {
+  .matchLivePage .liveOnCourtTableWrap,
+  .matchLivePage .matchLiveSideCol--right,
+  .matchLivePage .matchLiveCourtRow--analytics .liveTimeoutPanel {
+    display: none;
+  }
+  .matchLivePage .matchLiveCourtRow.matchLiveCourtRow--analytics {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .matchLivePage .matchLiveCourtRow--analytics .matchLiveSideCol--left {
+    display: flex;
+    flex-direction: row;
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+  }
+  .matchLivePage .matchLiveCourtRow--analytics .matchLiveSideCol--left .matchLiveSideBtn {
+    height: 48px;
+    min-height: 48px;
+    max-height: 48px;
+    flex: 1 1 0;
+  }
+  .matchLivePage .liveMobileDock {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    position: sticky;
+    bottom: 0;
+    z-index: 30;
+    margin-top: 8px;
+    padding: 8px 0 max(8px, env(safe-area-inset-bottom, 0px));
+    background: #0b1220;
+  }
+  .matchLivePage .liveTimeoutSheet,
+  .matchLivePage .liveMoreSheet {
+    display: grid;
+    place-items: end center;
+    position: fixed;
+    inset: 0;
+    z-index: 2500;
+    padding: 16px;
+  }
+  .matchLivePage .liveTimeoutSheet .liveTimeoutPanel {
+    position: relative;
+    z-index: 1;
+    width: min(360px, calc(100vw - 24px));
+    max-height: min(72dvh, 560px);
+    overflow: auto;
+  }
+}
+

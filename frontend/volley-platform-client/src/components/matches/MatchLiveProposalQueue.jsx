@@ -60,6 +60,8 @@ export default function MatchLiveProposalQueue({
   const rows = useMemo(() => proposals.filter((row) => row.status === "pending"), [proposals]);
   const detail = vision?.detail || "Разпознаването чака картина от телефона.";
 
+  if (!rows.length) return null;
+
   const startCorrect = (row) => {
     setEditingId(row.id);
     setAction(row.action || "pass_2");
@@ -73,12 +75,7 @@ export default function MatchLiveProposalQueue({
         <span>{rows.length ? `${rows.length} за преглед` : "няма чакащи"}</span>
       </div>
       <p className="matchLiveProposalHint">{detail}</p>
-      {rows.length === 0 ? (
-        <p className="matchLiveProposalEmpty">
-          Ръчното отбелязване остава. Непотвърденото предложение не влиза в статистиката.
-        </p>
-      ) : (
-        <ul className="matchLiveProposalList">
+      <ul className="matchLiveProposalList">
           {rows.map((row) => {
             const editing = editingId === row.id;
             const canConfirm = row.kind !== "action" || !row.needs_correction;
@@ -150,7 +147,6 @@ export default function MatchLiveProposalQueue({
             );
           })}
         </ul>
-      )}
     </div>
   );
 }

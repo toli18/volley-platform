@@ -68,12 +68,15 @@ export default function RadialStatMenu({
     const chipX = (Number(x) / 100) * box.width;
     const chipY = (Number(y) / 100) * box.height;
     const fit = Math.min(box.width, box.height);
+    const edge = BTN / 2 + 2;
     let radius = RADIUS;
-    const maxRadius = Math.max(62, fit / 2 - BTN / 2 - 10);
+    const maxRadius = Math.max(62, fit / 2 - edge);
     if (radius > maxRadius) radius = maxRadius;
-    const reach = radius + BTN / 2 + 12;
-    const cx = clamp(chipX, reach, Math.max(reach, box.width - reach));
-    const cy = clamp(chipY, reach, Math.max(reach, box.height - reach));
+    const room = Math.min(chipX, chipY, box.width - chipX, box.height - chipY) - edge;
+    if (room >= 56 && room < radius) radius = room;
+    const reach = radius + edge;
+    const cx = clamp(chipX, Math.min(reach, box.width / 2), Math.max(Math.min(reach, box.width / 2), box.width - reach));
+    const cy = clamp(chipY, Math.min(reach, box.height / 2), Math.max(Math.min(reach, box.height / 2), box.height - reach));
     const items = showGrades ? grades : groups;
     const spots = placeCircle(items.length || 1, cx, cy, radius);
     return {

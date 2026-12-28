@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 
 import { positionShort, shortPlayerName } from "../../utils/matchPositions";
+import { formatLiveSelectedName } from "../../utils/liveBoardHandoff";
 import {
   MATCH_ACTION_LABEL,
   MATCH_TEAM_STAT_ACTIONS,
@@ -218,7 +219,7 @@ export default function MatchLiveSideStats({
   disabled = false,
   phase = "base",
   onStat,
-  onOpenStats = null,
+  onOpenBoard = null,
   onSub = null,
   onDoubleSub = null,
   onCloseDoubleSub = null,
@@ -228,12 +229,26 @@ export default function MatchLiveSideStats({
   liberoId = null,
   busy = false,
   events = [],
+  analyticsRight = null,
+  subSignal = 0,
+  doubleSignal = 0,
   children,
 }) {
   const [subOpen, setSubOpen] = useState(false);
   const [doubleOpen, setDoubleOpen] = useState(false);
+  const [seenSubSignal, setSeenSubSignal] = useState(0);
+  const [seenDoubleSignal, setSeenDoubleSignal] = useState(0);
   const doubleActive = Boolean(doubleSub?.active);
   void phase;
+
+  if (subSignal && subSignal !== seenSubSignal) {
+    setSeenSubSignal(subSignal);
+    setSubOpen(true);
+  }
+  if (doubleSignal && doubleSignal !== seenDoubleSignal) {
+    setSeenDoubleSignal(doubleSignal);
+    if (!doubleActive) setDoubleOpen(true);
+  }
 
   const subBtn = onSub ? (
     <button
@@ -270,20 +285,20 @@ export default function MatchLiveSideStats({
       </button>
     ) : null;
 
-  const statsBtn = onOpenStats ? (
+  const boardBtn = onOpenBoard ? (
     <button
       type="button"
-      className="matchLiveStatBtn matchLiveSideBtn matchLiveStatBtn--stats"
-      onClick={onOpenStats}
-      title="Статистика на мача"
+      className="matchLiveStatBtn matchLiveSideBtn matchLiveStatBtn--board"
+      onClick={onOpenBoard}
+      title="Тактическа дъска"
     >
-      Стат.
+      Дъска
     </button>
   ) : null;
 
   return (
-    <div className="matchLiveCourtRow matchLiveCourtRow--radial">
-      <div className="matchLiveTeamBar" role="group" aria-label="Отборни действия">
+    <div className={`matchLiveCourtRow matchLiveCourtRow--sides${analyticsRight ? " matchLiveCourtRow--analytics" : ""}`}>
+      <div className="matchLiveSideCol matchLiveSideCol--left" role="group" aria-label="Отборни действия">
         {MATCH_TEAM_STAT_ACTIONS.map((item) => (
           <button
             key={item.id}
@@ -296,17 +311,13 @@ export default function MatchLiveSideStats({
             {item.label}
           </button>
         ))}
-        {subBtn}
-        {doubleSubBtn}
-        {statsBtn}
       </div>
       <div className="matchLiveCourtMain">
         <div className={`matchLiveSelected matchLiveSideSelected${selected ? " is-picked" : ""}`}>
           {selected ? (
             <>
               <span className="matchLiveSelectedMark">Избран</span>
-              <span className="matchLiveSelectedJersey">#{selected.jersey_number}</span>
-              <span className="matchLiveSelectedName">{selected.athlete_name}</span>
+              <span className="matchLiveSelectedName">{formatLiveSelectedName(selected)}</span>
               {selected.role || selected.position ? (
                 <span className="matchLiveSelectedRole">
                   {positionShort(selected.position || selected.role)}
@@ -345,6 +356,12 @@ export default function MatchLiveSideStats({
             );
           })}
         </div>
+      </div>
+      <div className="matchLiveSideCol matchLiveSideCol--right" role="group" aria-label="Смени и дъска">
+        {subBtn}
+        {doubleSubBtn}
+        {boardBtn}
+        {analyticsRight}
       </div>
       {onSub ? (
         <SubDrawer

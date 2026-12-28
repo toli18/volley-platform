@@ -3,6 +3,11 @@ import { Link } from "react-router-dom";
 import { Button } from "../components/ui";
 import { useToast } from "../components/ToastProvider";
 import { COACH_TOUCH_LAYOUT_QUERY, matchesCoachTouchLayout } from "../navigation/coachTouchLayout";
+import {
+  clearLiveBoardHandoff,
+  mapLivePlayersToBoard,
+  readLiveBoardHandoff,
+} from "../utils/liveBoardHandoff";
 
 const CoachBoard3D = lazy(() => import("../components/coachBoard/CoachBoard3D"));
 
@@ -158,7 +163,7 @@ export default function CoachBoard() {
   const [color, setColor] = useState("#111827");
   const [lineWidth, setLineWidth] = useState(4);
   const [tool, setTool] = useState("pen");
-  const [orientation, setOrientation] = useState(getInitialOrientation);
+  const [orientation, setOrientation] = useState(() => (readLiveBoardHandoff() ? "landscape" : getInitialOrientation()));
   const [players, setPlayers] = useState(() => createInitialPlayers(getInitialOrientation()));
   const [dragPlayerId, setDragPlayerId] = useState(null);
   const [undoStack, setUndoStack] = useState([]);
@@ -169,6 +174,8 @@ export default function CoachBoard() {
   const [fullscreen, setFullscreen] = useState(false);
   const [viewMode, setViewMode] = useState("2d"); // "2d" | "3d"
   const [isMobile, setIsMobile] = useState(() => matchesCoachTouchLayout());
+  const [liveHandoff] = useState(() => readLiveBoardHandoff());
+  const [liveHandoffApplied, setLiveHandoffApplied] = useState(false);
 
   const ratio = orientation === "landscape" ? COURT_WIDTH / COURT_HEIGHT : COURT_HEIGHT / COURT_WIDTH;
 
@@ -244,7 +251,7 @@ export default function CoachBoard() {
       last.h &&
       canvasSize.width &&
       canvasSize.height &&
-      last.orientation !== orientation
+      (last.w !== canvasSize.width || last.h !== canvasSize.height || last.orientation !== orientation)
     ) {
       setPlayers((prev) =>
         prev.map((pl) => ({
@@ -262,6 +269,7 @@ export default function CoachBoard() {
       const raw = localStorage.getItem(BOARD_STORAGE_KEY);
       if (!raw) return;
       const parsed = JSON.parse(raw);
+      if (readLiveBoardHandoff()) return;
       if (Array.isArray(parsed?.strokes)) setStrokes(parsed.strokes);
       if (Array.isArray(parsed?.players)) setPlayers(parsed.players);
       if (parsed?.orientation === "landscape" || parsed?.orientation === "portrait") {
@@ -271,6 +279,21 @@ export default function CoachBoard() {
       // ignore invalid cache
     }
   }, []);
+
+  if (liveHandoff?.players?.length && canvasSize.width && canvasSize.height && !liveHandoffApplied) {
+    const ours = mapLivePlayersToBoard(liveHandoff.players, {
+      width: canvasSize.width,
+      height: canvasSize.height,
+      orientation: "landscape",
+    });
+    setLiveHandoffApplied(true);
+    setOrientation("landscape");
+    setStrokes([]);
+    setPlayers((prev) => {
+      const theirs = (prev || []).filter((player) => player.team === "b");
+      return [...ours, ...(theirs.length ? theirs : createInitialPlayers("landscape").filter((player) => player.team === "b"))];
+    });
+  }
 
   useEffect(() => {
     try {
@@ -531,10 +554,19 @@ export default function CoachBoard() {
     setSelectedPlayerId(null);
   };
 
-  const backTo = isMobile ? "/coach/menu" : "/";
+  const backTo = liveHandoff?.returnTo || (isMobile ? "/coach/menu" : "/");
 
   return (
     <div className={`coachBoardPage${fullscreen ? " coachBoardPage--fullscreen" : ""}`}>
+      {liveHandoff?.returnTo ? (
+        <Link
+          className="coachBoardLiveReturn"
+          to={liveHandoff.returnTo}
+          onClick={() => clearLiveBoardHandoff()}
+        >
+          Корт · R{liveHandoff.rotation || 1} · {liveHandoff.phaseLabel || liveHandoff.phase || "live"}
+        </Link>
+      ) : null}
       <section className="coachBoardShell">
         {showGear && !isMobile ? (
           <button
@@ -561,9 +593,22 @@ export default function CoachBoard() {
 
         {controlsOpen ? (
           <div className="coachBoardTopBar" onClick={pingActivity}>
-            <Button as={Link} to={backTo} variant="secondary" size="sm">
-              Назад
+            <Button
+              as={Link}
+              to={backTo}
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                if (liveHandoff?.returnTo) clearLiveBoardHandoff();
+              }}
+            >
+              {liveHandoff?.returnTo ? "Корт" : "Назад"}
             </Button>
+            {liveHandoff ? (
+              <span className="coachBoardLiveMeta">
+                R{liveHandoff.rotation || 1} · {liveHandoff.phaseLabel || liveHandoff.phase || "live"}
+              </span>
+            ) : null}
             <Button size="sm" variant={tool === "pen" ? "primary" : "secondary"} onClick={() => setTool("pen")}>
               Писалка
             </Button>
@@ -692,8 +737,17 @@ export default function CoachBoard() {
 
         <nav ref={dockRef} className="coachBoardDock" aria-label="Инструменти">
           {isMobile ? (
-            <Button as={Link} to={backTo} variant="secondary" size="sm" className="coachBoardDockBack">
-              ←
+            <Button
+              as={Link}
+              to={backTo}
+              variant="secondary"
+              size="sm"
+              className="coachBoardDockBack"
+              onClick={() => {
+                if (liveHandoff?.returnTo) clearLiveBoardHandoff();
+              }}
+            >
+              {liveHandoff?.returnTo ? "Корт" : "←"}
             </Button>
           ) : null}
           <button

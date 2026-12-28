@@ -19,6 +19,13 @@ import { normalizeError } from "../../utils/normalizeError";
 import MatchLiveCameraPanel from "../../components/matches/MatchLiveCameraPanel";
 import MatchLiveProposalQueue from "../../components/matches/MatchLiveProposalQueue";
 import { cameraOffsetSec } from "../../utils/matchCamera";
+import { playerCourtPosition } from "../../utils/matchCourtLayout";
+import { clampCourtPct } from "../../utils/matchOverlap";
+import { saveLiveBoardHandoff } from "../../utils/liveBoardHandoff";
+import { buildLiveAnalytics } from "../../utils/liveMatchAnalytics";
+import LiveKpiBar from "../../components/matches/LiveKpiBar";
+import LiveTimeoutPanel from "../../components/matches/LiveTimeoutPanel";
+import LiveOnCourtTable from "../../components/matches/LiveOnCourtTable";
 
 const POLL_MS = 2500;
 
@@ -207,6 +214,14 @@ export default function CoachMatchLive() {
   const [gateCameraBehind, setGateCameraBehind] = useState(false);
   const [shareHint, setShareHint] = useState("");
   const [fullscreen, setFullscreen] = useState(false);
+  const [videoPipOpen, setVideoPipOpen] = useState(true);
+  const [videoPipCollapsed, setVideoPipCollapsed] = useState(false);
+  const [linkLocal, setLinkLocal] = useState(() => typeof navigator !== "undefined" && navigator.onLine === false);
+  const [queuedCount, setQueuedCount] = useState(0);
+  const [timeoutOpen, setTimeoutOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [subSignal, setSubSignal] = useState(0);
+  const [doubleSignal, setDoubleSignal] = useState(0);
   const rootRef = useRef(null);
   const offlineRef = useRef(null);
 
@@ -236,6 +251,32 @@ export default function CoachMatchLive() {
       }),
     [roster, state],
   );
+
+  const liveAnalytics = useMemo(
+    () =>
+      buildLiveAnalytics({
+        events: state?.recent_events || [],
+        court: state?.court || [],
+        libero: state?.libero,
+        rotation: state?.set?.rotation ?? 1,
+      }),
+    [state],
+  );
+
+  useEffect(() => {
+    const syncLink = () => {
+      const pending = offlineRef.current?.pendingCount?.() || 0;
+      setQueuedCount(pending);
+      setLinkLocal(navigator.onLine === false || pending > 0);
+    };
+    syncLink();
+    window.addEventListener("online", syncLink);
+    window.addEventListener("offline", syncLink);
+    return () => {
+      window.removeEventListener("online", syncLink);
+      window.removeEventListener("offline", syncLink);
+    };
+  }, [state]);
 
   const load = async (phase) => {
     const params = phase ? { phase } : undefined;
@@ -358,6 +399,8 @@ export default function CoachMatchLive() {
     } catch (err) {
       if (queueItem && isLiveNetworkError(err)) {
         offlineRef.current?.enqueue(queueItem);
+        setQueuedCount(offlineRef.current?.pendingCount?.() || 1);
+        setLinkLocal(true);
         if (resetPhase) setPhaseOverride(null);
         return { __offlineQueued: true };
       }
@@ -601,6 +644,38 @@ export default function CoachMatchLive() {
   const phaseLabel = PHASES.find((p) => p.id === activePhase)?.label || activePhase;
   const posKey = `${mset?.rotation ?? 1}:${activePhase}`;
   const positionOverrides = posByKey[posKey] || null;
+  const cameraLive = state.camera?.status === "live";
+  const pendingProposalCount = (state.proposals || []).filter((row) => row.status === "pending").length;
+  const openTacticalBoard = () => {
+    const players = (state.court || []).map((player) => {
+      const preset = playerCourtPosition({
+        role: player.role,
+        zone: player.zone,
+        phase: activePhase,
+        rotation: mset?.rotation ?? 1,
+        system: state.system || "5-1",
+      });
+      const ov = positionOverrides?.[player.zone] ?? positionOverrides?.[String(player.zone)];
+      const xy = ov ? clampCourtPct(ov.x, ov.y) : preset;
+      return {
+        athlete_id: player.athlete_id,
+        zone: player.zone,
+        jersey_number: player.jersey_number,
+        athlete_name: player.athlete_name,
+        role: player.role,
+        x: xy.x,
+        y: xy.y,
+      };
+    });
+    saveLiveBoardHandoff({
+      returnTo: `/coach/teams/${teamIdNum}/matches/${matchIdNum}/live`,
+      rotation: mset?.rotation ?? 1,
+      phase: activePhase,
+      phaseLabel,
+      players,
+    });
+    navigate("/coach-board?from=live");
+  };
   const canEditPositions = (activePhase === "receive" || activePhase === "serve") && canWrite;
   const positionEditOn = Boolean(moveMode && canEditPositions);
   const nextSetNumber = (state.sets || []).length + 1;
@@ -743,6 +818,36 @@ export default function CoachMatchLive() {
                 Стат.
               </span>
             </button>
+            <button
+              type="button"
+              className={`matchLiveStatsOpenBtn matchLiveVideoBtn${cameraLive ? " is-live" : ""}`}
+              onClick={() => {
+                if (cameraLive) {
+                  if (!videoPipOpen) {
+                    setVideoPipOpen(true);
+                    setVideoPipCollapsed(false);
+                    return;
+                  }
+                  setVideoPipCollapsed((on) => !on);
+                  return;
+                }
+                navigate(`/coach/teams/${teamIdNum}/matches/${matchIdNum}/camera`);
+              }}
+            >
+              <span className="matchLiveVideoDot" aria-hidden />
+              <span className="matchLiveBtnFull">Видео</span>
+              <span className="matchLiveBtnShort" aria-hidden>
+                Видео
+              </span>
+            </button>
+            <div className="matchLiveViewSwitch" role="group" aria-label="Корт или дъска">
+              <button type="button" className="is-active" aria-pressed="true">
+                Корт
+              </button>
+              <button type="button" onClick={openTacticalBoard}>
+                Дъска
+              </button>
+            </div>
             {canEditPositions && Boolean(mset) && mset.status === "in_progress" && !viewOnly && !matchDone ? (
               <button
                 type="button"
@@ -806,8 +911,19 @@ export default function CoachMatchLive() {
         </div>
       </div>
 
-      <MatchLiveCameraPanel teamId={teamIdNum} matchId={matchIdNum} camera={state.camera} />
+      {cameraLive && videoPipOpen ? (
+        <MatchLiveCameraPanel
+          teamId={teamIdNum}
+          matchId={matchIdNum}
+          camera={state.camera}
+          pip
+          collapsed={videoPipCollapsed}
+          onToggleCollapse={() => setVideoPipCollapsed((on) => !on)}
+          onClose={() => setVideoPipOpen(false)}
+        />
+      ) : null}
 
+      {pendingProposalCount > 0 ? (
       <MatchLiveProposalQueue
         proposals={state.proposals || []}
         vision={state.vision}
@@ -838,6 +954,7 @@ export default function CoachMatchLive() {
           })
         }
       />
+      ) : null}
 
       {mset &&
       Number(mset.set_number) >= Number(state.max_sets || 5) &&
@@ -903,6 +1020,7 @@ export default function CoachMatchLive() {
           ))}
         </div>
       </div>
+      <LiveKpiBar analytics={liveAnalytics} local={linkLocal || queuedCount > 0} />
       </div>
 
       {viewOnly ? <div className="matchLiveViewBanner">Режим преглед — само наблюдение</div> : null}
@@ -966,7 +1084,7 @@ export default function CoachMatchLive() {
         disabled={busy || !playing}
         phase={activePhase}
         onStat={recordStat}
-        onOpenStats={() => setStatsOpen(true)}
+        onOpenBoard={openTacticalBoard}
         onSub={
           viewOnly
             ? null
@@ -1011,6 +1129,9 @@ export default function CoachMatchLive() {
         liberoId={state.libero?.athlete_id || null}
         busy={busy}
         events={state.recent_events || []}
+        subSignal={subSignal}
+        doubleSignal={doubleSignal}
+        analyticsRight={<LiveTimeoutPanel analytics={liveAnalytics} />}
       >
         <MatchCourt
           variant="pro"
@@ -1068,8 +1189,97 @@ export default function CoachMatchLive() {
             recordStat(action, athleteId);
           }}
           onRadialClose={closeRadial}
+          formByAthlete={liveAnalytics.formByAthlete}
         />
+        <LiveOnCourtTable rows={liveAnalytics.courtRows} />
       </MatchLiveSideStats>
+
+      {timeoutOpen ? (
+        <div className="liveTimeoutSheet" role="dialog" aria-modal="true" aria-label="Таймаут">
+          <button type="button" className="liveTimeoutSheetBackdrop" aria-label="Затвори таймаут" onClick={() => setTimeoutOpen(false)} />
+          <LiveTimeoutPanel analytics={liveAnalytics} onClose={() => setTimeoutOpen(false)} />
+        </div>
+      ) : null}
+
+      {moreOpen ? (
+        <div className="liveMoreSheet" role="dialog" aria-modal="true" aria-label="Още">
+          <button type="button" className="liveTimeoutSheetBackdrop" aria-label="Затвори още" onClick={() => setMoreOpen(false)} />
+          <div className="liveMoreMenu">
+            <button
+              type="button"
+              disabled={busy || (!state.double_sub?.active && (!playing || String(state.system || "") !== "5-1"))}
+              onClick={() => {
+                setMoreOpen(false);
+                if (state.double_sub?.active) {
+                  run(async () => {
+                    const res = await axiosInstance.post(
+                      API_PATHS.TEAM_MATCH_LIVE_DOUBLE_SUB_CLOSE(teamIdNum, matchIdNum),
+                    );
+                    toast.success("Двойната смяна е затворена.");
+                    return res.data;
+                  });
+                  return;
+                }
+                setDoubleSignal((n) => n + 1);
+              }}
+            >
+              Дв.смяна
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMoreOpen(false);
+                openTacticalBoard();
+              }}
+            >
+              Дъска
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMoreOpen(false);
+                if (cameraLive) {
+                  setVideoPipOpen(true);
+                  setVideoPipCollapsed(false);
+                  return;
+                }
+                navigate(`/coach/teams/${teamIdNum}/matches/${matchIdNum}/camera`);
+              }}
+            >
+              Видео
+            </button>
+            {canEditPositions ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setMoreOpen(false);
+                  closeRadial();
+                  setMoveMode((on) => !on);
+                }}
+              >
+                Мести позиции
+              </button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+
+      {!viewOnly ? (
+        <div className="liveMobileDock" role="toolbar" aria-label="Бързи действия">
+          <button type="button" disabled={busy || !state.can_undo || !canWrite} onClick={undo}>
+            Undo
+          </button>
+          <button type="button" onClick={() => setTimeoutOpen(true)}>
+            Таймаут
+          </button>
+          <button type="button" disabled={busy || !playing} onClick={() => setSubSignal((n) => n + 1)}>
+            Смяна
+          </button>
+          <button type="button" onClick={() => setMoreOpen(true)}>
+            Още
+          </button>
+        </div>
+      ) : null}
 
       {statsOpen ? (
         <div className="matchLiveStatsOverlay" role="dialog" aria-modal="true" aria-label="Статистика">

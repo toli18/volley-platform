@@ -5,7 +5,15 @@ import axiosInstance from "../../utils/apiClient";
 import { API_PATHS } from "../../utils/apiPaths";
 import { createPeer, formatCameraOffset, parseSignalPayload } from "../../utils/matchCamera";
 
-export default function MatchLiveCameraPanel({ teamId, matchId, camera }) {
+export default function MatchLiveCameraPanel({
+  teamId,
+  matchId,
+  camera,
+  pip = false,
+  collapsed = false,
+  onToggleCollapse,
+  onClose,
+}) {
   const videoRef = useRef(null);
   const peerRef = useRef(null);
   const afterRef = useRef(0);
@@ -26,14 +34,12 @@ export default function MatchLiveCameraPanel({ teamId, matchId, camera }) {
 
     if (!sessionId) {
       closePeer();
-      setLinkState(camera?.has_recording ? "saved" : "idle");
       return undefined;
     }
 
     const pc = createPeer();
     peerRef.current = pc;
     afterRef.current = 0;
-    setLinkState("connecting");
 
     pc.ontrack = (event) => {
       if (cancelled || !videoRef.current) return;
@@ -62,7 +68,13 @@ export default function MatchLiveCameraPanel({ teamId, matchId, camera }) {
       if (event.candidate) postSignal("ice", event.candidate.toJSON()).catch(() => {});
     };
 
-    postSignal("viewer-ready", null).catch(() => {});
+    postSignal("viewer-ready", null)
+      .then(() => {
+        if (!cancelled) setLinkState("connecting");
+      })
+      .catch(() => {
+        if (!cancelled) setLinkState("connecting");
+      });
 
     const poll = setInterval(async () => {
       try {
@@ -99,34 +111,50 @@ export default function MatchLiveCameraPanel({ teamId, matchId, camera }) {
     };
   }, [teamId, matchId, sessionId]);
 
+  const shownLink = sessionId ? linkState : camera?.has_recording ? "saved" : "idle";
   const label =
-    linkState === "live"
+    shownLink === "live"
       ? "На живо"
-      : linkState === "connecting"
+      : shownLink === "connecting"
         ? "Свързване с телефона"
-        : camera?.has_recording
+        : shownLink === "saved"
           ? "Записът е запазен"
           : "Няма камера";
 
+  if (!sessionId && !pip) return null;
+  if (pip && !sessionId) return null;
+
   return (
-    <div className="matchLiveCameraPanel">
+    <div className={`matchLiveCameraPanel${pip ? " matchLiveCameraPanel--pip" : ""}${collapsed ? " is-collapsed" : ""}`}>
       <div className="matchLiveCameraHead">
-        <strong>Видео от мача</strong>
+        <strong>Видео</strong>
         <span>
           {label}
           {camera?.elapsed_sec != null && camera.status === "live" ? ` · ${formatCameraOffset(camera.elapsed_sec)}` : ""}
         </span>
         <Link to={`/coach/teams/${teamId}/matches/${matchId}/camera`}>Телефон</Link>
+        {pip ? (
+          <button type="button" className="matchLiveCameraPipBtn" onClick={onToggleCollapse}>
+            {collapsed ? "Уголеми" : "Свий"}
+          </button>
+        ) : null}
+        {pip && onClose ? (
+          <button type="button" className="matchLiveCameraPipBtn" onClick={onClose}>
+            Затвори
+          </button>
+        ) : null}
       </div>
       {sessionId ? (
-        <video ref={videoRef} className="matchLiveCameraVideo" playsInline muted autoPlay disablePictureInPicture />
-      ) : (
-        <div className="matchLiveCameraEmpty">
-          {camera?.has_recording
-            ? "Записът е запазен. Прегледът е в страницата Видео."
-            : "Отворете страницата на телефона и започнете записа. Таблетът ще покаже картината тук."}
-        </div>
-      )}
+        <video
+          ref={videoRef}
+          className="matchLiveCameraVideo"
+          playsInline
+          muted
+          autoPlay
+          disablePictureInPicture
+          hidden={collapsed}
+        />
+      ) : null}
     </div>
   );
 }

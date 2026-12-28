@@ -46,6 +46,7 @@ export default function MatchCourt({
   onRadialHover,
   onRadialClose,
   onRadialBack,
+  formByAthlete = null,
 }) {
   const byZone = {};
   for (const s of slots) {
@@ -345,13 +346,24 @@ export default function MatchCourt({
     const player = byZone[zone];
     if (!player?.athlete_id) return;
     const pos = resolvedPositions[zone] || { x: 50, y: 50 };
+    let x = pos.x;
+    let y = pos.y;
+    const field = planeRef.current;
+    const chip = chipRefs.current[zone];
+    if (field && chip && field.clientWidth > 0 && field.clientHeight > 0) {
+      const layer = chip.offsetParent;
+      const cx = (layer && field.contains(layer) ? layer.offsetLeft : 0) + chip.offsetLeft;
+      const cy = (layer && field.contains(layer) ? layer.offsetTop : 0) + chip.offsetTop;
+      x = (cx / field.clientWidth) * 100;
+      y = (cy / field.clientHeight) * 100;
+    }
     radialGesture.current = { zone, pointerId: e.pointerId };
     radialCommitLock.current = false;
     onRadialOpen?.({
       athleteId: player.athlete_id,
       zone: Number(zone),
-      x: pos.x,
-      y: pos.y,
+      x,
+      y,
     });
     try {
       layerRef.current?.setPointerCapture?.(e.pointerId);
@@ -654,6 +666,11 @@ export default function MatchCourt({
             <span className="matchChipTag">
               {player.jersey_number} {shortPlayerName(player.athlete_name)}
             </span>
+            {formByAthlete?.[player.athlete_id] ? (
+              <span className={`matchChipForm matchChipForm--${formByAthlete[player.athlete_id].tone}`}>
+                {formByAthlete[player.athlete_id].text}
+              </span>
+            ) : null}
           </span>
         ) : (
           <span className={`matchChipEmpty${isActive ? " matchChipEmpty--active" : ""}`}>
