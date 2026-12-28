@@ -194,7 +194,7 @@ export default function MatchCourt({
   }));
 
   const applyBlockPreset = (kind) => {
-    const picked = pickBlockers(courtPlayers, hitter);
+    const picked = pickBlockers(courtPlayers);
     if (picked.length < 2) return;
     const zones = picked.map((row) => row.zone);
     const next = { ...(tacticsPositions || resolvedPositions) };
@@ -696,7 +696,7 @@ export default function MatchCourt({
     const viewY = isTactical ? logicalToViewY(pos.y) : pos.y;
     const stackZ = isDrag ? 40 : isActive ? 30 : 10 + Math.round(Number(pos.y) || 50);
     const edgeRight = isTactical && Number(pos.x) >= 72;
-    const tacticBlockers = tacticsMode ? pickBlockers(courtPlayers, hitter) : [];
+    const tacticBlockers = tacticsMode ? pickBlockers(courtPlayers) : [];
     const closeBlock = tacticBlockers.length === 2 && tacticBlockers[1].x - tacticBlockers[0].x < 10;
     const blockSide = closeBlock && tacticBlockers[0].zone === zone ? " matchChipSlot--blockLeft" : closeBlock && tacticBlockers[1].zone === zone ? " matchChipSlot--blockRight" : "";
 

@@ -16076,22 +16076,19 @@ body:has(.publicWatchPage--fs) {
   cursor: grab;
 }
 .courtTacticsShadow {
-  fill: rgba(226, 232, 240, 0.28);
-  stroke: rgba(248, 250, 252, 0.45);
-  stroke-width: 1;
-  vector-effect: non-scaling-stroke;
+  fill: rgba(226, 232, 240, 0.24);
+  stroke: rgba(255, 255, 255, 0.55);
+  stroke-width: 0.45;
 }
 .courtTacticsDefendArrow {
-  stroke: #f8fafc;
-  stroke-width: 1.6;
+  stroke: #ffffff;
+  stroke-width: 0.65;
   fill: none;
 }
-.courtTacticsBlockLabel {
-  fill: rgba(248, 250, 252, 0.88);
-  font-size: 3.4px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  pointer-events: none;
+.courtTacticsDefendTarget {
+  fill: rgba(16, 185, 129, 0.85);
+  stroke: #ffffff;
+  stroke-width: 0.45;
 }
 .matchCourtBoard--tactics .matchChipSlot--blockLeft .matchChipTag {
   transform: translate(-28px, 14px);
