@@ -56,6 +56,7 @@ export default function MatchCourt({
   onRadialBack,
   formByAthlete = null,
   tacticsMode = false,
+  onTacticsClose,
 }) {
   const byZone = {};
   for (const s of slots) {
@@ -74,6 +75,7 @@ export default function MatchCourt({
   const [hitter, setHitter] = useState({ x: 62, y: -8 });
   const [tacticsPositions, setTacticsPositions] = useState(null);
   const [drawings, setDrawings] = useState([]);
+  const [tacticsReset, setTacticsReset] = useState(0);
   const tacticsDragRef = useRef(null);
   const canInteract = Boolean(editable || onZoneClick || rearrangeable || freeMove || radialOn || tacticsMode);
   const radialGesture = useRef(null);
@@ -819,7 +821,7 @@ export default function MatchCourt({
     <div
       className={`matchCourtBoard${isPro ? " matchCourtBoard--pro" : ""}${
         isTactical ? " matchCourtBoard--tactical" : ""
-      }${tacticsMode ? " matchCourtBoard--tactics" : ""} matchCourtBoard--${size}`}
+      }${tacticsMode ? " matchCourtBoard--tactics courtTacticsFocus" : ""} matchCourtBoard--${size}`}
     >
       {(title || subtitle) && isPro ? (
         <div className="matchCourtBoardHead">
@@ -925,6 +927,7 @@ export default function MatchCourt({
                     tool={tacticsTool}
                     drawings={drawings}
                     onDrawingsChange={setDrawings}
+                    resetKey={tacticsReset}
                   />
                 ) : null}
               </div>
@@ -980,6 +983,7 @@ export default function MatchCourt({
               setDrawings([]);
               setHitter({ x: 62, y: -8 });
               setTacticsPositions(resolvedPositions);
+              setTacticsReset((n) => n + 1);
             }}
           >
             Изчисти
@@ -992,6 +996,9 @@ export default function MatchCourt({
           </button>
           <button type="button" onClick={() => applyBlockPreset("seam")}>
             Процеп
+          </button>
+          <button type="button" onClick={() => onTacticsClose?.()}>
+            Затвори
           </button>
         </div>
       ) : null}

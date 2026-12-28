@@ -10825,6 +10825,60 @@ button.matchChipSlot:not(:disabled) {
   gap: 8px;
   align-content: start;
 }
+.matchLivePage:not(.matchLivePage--tactics) .matchCourtBoard--tactical {
+  overflow: hidden;
+  width: 100%;
+  max-width: 100%;
+}
+.matchLivePage--tactics .matchLiveCourtRow--sides .matchLiveSideCol,
+.matchLivePage--tactics .matchLiveSelected,
+.matchLivePage--tactics .matchLiveSideEvents,
+.matchLivePage--tactics .liveOnCourtTableWrap {
+  display: none !important;
+}
+.matchLivePage .matchCourtBoard.courtTacticsFocus,
+.matchCourtBoard.courtTacticsFocus {
+  position: fixed;
+  inset: 0.5rem;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  width: auto !important;
+  max-width: none !important;
+  height: auto !important;
+  margin: 0;
+  padding: 8px;
+  overflow: hidden;
+  background: #0b1220;
+}
+.courtTacticsFocus .matchCourtBoardHead,
+.courtTacticsFocus .matchLiberoRow,
+.courtTacticsFocus .matchCourtHint {
+  display: none;
+}
+.courtTacticsFocus .matchCourtStage,
+.courtTacticsFocus .matchCourtPlane,
+.courtTacticsFocus .matchCourtField--tactical {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100% !important;
+  height: 100% !important;
+  max-height: none !important;
+  aspect-ratio: auto !important;
+}
+.courtTacticsFocus .matchCourtStage {
+  display: flex;
+  padding: 0;
+}
+.courtTacticsFocus .matchCourtPlane {
+  display: flex;
+  width: 100%;
+}
+.courtTacticsFocus .courtTacticsBar {
+  flex: 0 0 auto;
+  margin-top: 6px;
+  padding-top: 2px;
+}
 .matchLiveSideSelected {
   justify-content: flex-start;
   text-align: left;
@@ -16057,6 +16111,28 @@ body:has(.publicWatchPage--fs) {
 .courtTacticsOverlay.is-draw {
   z-index: 8;
   pointer-events: auto;
+}
+.courtTacticsAttacker {
+  position: absolute;
+  z-index: 9;
+  width: 36px;
+  height: 36px;
+  margin: 0;
+  padding: 0;
+  border: 2px solid #94a3b8;
+  border-radius: 999px;
+  background: #3f1d2e;
+  color: #f8fafc;
+  font-size: 12px;
+  font-weight: 800;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  cursor: grab;
+}
+.courtTacticsAttacker.is-active {
+  border-color: #fb7185;
+  background: #7f1d1d;
+  box-shadow: 0 0 0 3px rgba(251, 113, 133, 0.4);
 }
 .courtTacticsHitter {
   position: absolute;

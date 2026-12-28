@@ -16,3 +16,18 @@ export function clampHitter(x, y) {
     y: Math.min(-4, Math.max(-20, Number(y) || -8)),
   };
 }
+
+export function clampAttacker(x, y) {
+  return {
+    x: Math.min(96, Math.max(4, Number(x) || 50)),
+    y: Math.min(-4, Math.max(-40, Number(y) || -12)),
+  };
+}
+
+export function hitterBesideAttacker(attacker) {
+  const next = clampAttacker(attacker?.x, attacker?.y);
+  return {
+    x: Math.min(94, Math.max(6, next.x)),
+    y: Math.min(-4, next.y + 3),
+  };
+}

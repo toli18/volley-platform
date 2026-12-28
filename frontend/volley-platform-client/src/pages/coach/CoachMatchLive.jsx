@@ -747,7 +747,7 @@ export default function CoachMatchLive() {
     gateMode === "next" ? `Гейм ${nextSetNumber} — подготовка` : "Старт на гейм 1";
 
   return (
-    <section ref={rootRef} className={`matchLivePage${fullscreen ? " matchLivePage--fs" : ""}`}>
+    <section ref={rootRef} className={`matchLivePage${fullscreen ? " matchLivePage--fs" : ""}${tacticsMode ? " matchLivePage--tactics" : ""}`}>
       {gateOpen && !viewOnly ? (
         <div className="matchLiveGateOverlay" role="dialog" aria-modal="true" aria-label={gateTitle}>
           <div className="matchLiveGateCard">
@@ -1285,6 +1285,7 @@ export default function CoachMatchLive() {
           }}
           radial={radial}
           tacticsMode={tacticsMode}
+          onTacticsClose={() => setTacticsMode(false)}
           radialEnabled={playing && !positionEditOn && !tacticsMode}
           hoverAction={radialHover}
           onRadialOpen={(next) => {
