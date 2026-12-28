@@ -241,6 +241,164 @@ const PHASE_ROLE_TABLE = {
   receive: RECEIVE_ROLE_XY,
 };
 
+/** Разпределителят влиза между зони 2 и 3, за да вдига. */
+export const SETTER_ATTACK_XY = { x: 64, y: 24 };
+
+const ATTACK_ZONE_XY = {
+  4: { x: 18, y: 16 },
+  3: { x: 42, y: 16 },
+  2: { x: 84, y: 16 },
+  5: { x: 18, y: 48 },
+  6: { x: 42, y: 54 },
+  1: { x: 84, y: 58 },
+};
+
+const BLOCK_ZONE_XY = {
+  4: { x: 18, y: 16 },
+  3: { x: 40, y: 16 },
+  2: { x: 80, y: 16 },
+  5: { x: 18, y: 50 },
+  6: { x: 40, y: 56 },
+  1: { x: 84, y: 62 },
+};
+
+const SETTER_COVER_XY = { x: 62, y: 18 };
+const CHIP_GAP = 14.4;
+const MICRO_MIN_Y = 16;
+
+function roleOnCourt(slots, role) {
+  const want = String(role || "").toUpperCase();
+  return (slots || []).find((slot) => String(slot?.role || "").toUpperCase() === want) || null;
+}
+
+function attackZoneForRole(role, rotation, { r1Mode = "standard", weServe = false } = {}) {
+  const key = String(role || "").toUpperCase();
+  const rot = clampRot(rotation);
+  const front = isFrontRole(key, rot);
+  if (!key || key === "A") return null;
+  if (rot === 1 && !weServe) {
+    if (key === "C1") return 3;
+    if (key === "C2" || key === "L") return 5;
+    if (key === "P2") return 6;
+    if (r1Mode === "oh_from_5") {
+      if (key === "P1") return 4;
+      if (key === "O") return 2;
+    } else {
+      if (key === "O") return 4;
+      if (key === "P1") return 2;
+    }
+  }
+  if (key === "P1" || key === "P2") return front ? 4 : 6;
+  if (key === "C1" || key === "C2" || key === "L") return front ? 3 : 5;
+  if (key === "O") return front ? 2 : 1;
+  return null;
+}
+
+function separateCourtPoints(points) {
+  const keys = Object.keys(points);
+  for (let iter = 0; iter < 10; iter += 1) {
+    for (let i = 0; i < keys.length; i += 1) {
+      for (let j = i + 1; j < keys.length; j += 1) {
+        const a = points[keys[i]];
+        const b = points[keys[j]];
+        let dx = b.x - a.x;
+        let dy = b.y - a.y;
+        let dist = Math.hypot(dx, dy);
+        if (dist >= 14) continue;
+        if (dist < 0.01) {
+          dx = 1;
+          dy = 0;
+          dist = 1;
+        }
+        const push = (CHIP_GAP - dist) / 2;
+        a.x -= (dx / dist) * push;
+        a.y -= (dy / dist) * push;
+        b.x += (dx / dist) * push;
+        b.y += (dy / dist) * push;
+      }
+    }
+    for (const key of keys) {
+      points[key].x = Math.min(90, Math.max(10, points[key].x));
+      points[key].y = Math.min(90, Math.max(MICRO_MIN_Y, points[key].y));
+    }
+  }
+  return points;
+}
+
+function emergencySetterRole(slots, rotation) {
+  if (roleOnCourt(slots, "L")) return "L";
+  const backOh = ["P1", "P2"].find((role) => roleOnCourt(slots, role) && !isFrontRole(role, rotation));
+  return backOh || null;
+}
+
+/**
+ * 5-1 rally micro-phases. slots are the live court rows with zone + role.
+ * Returns zone -> {x,y}.
+ */
+export function rallyZonePositions({
+  slots = [],
+  phase = "attack",
+  rotation = 1,
+  setterDug = false,
+  r1Mode = "standard",
+  weServe = false,
+} = {}) {
+  const rot = clampRot(rotation);
+  const byRole = {};
+  for (const slot of slots) {
+    const role = String(slot?.role || "").toUpperCase();
+    if (role) byRole[role] = slot;
+  }
+  const roles = Object.keys(byRole);
+  const attackPoints = {};
+  const setterFront = isFrontRole("A", rot);
+  const reserveRole = setterDug ? emergencySetterRole(slots, rot) : null;
+
+  for (const role of roles) {
+    if (role === "A") continue;
+    if (reserveRole && role === reserveRole) {
+      attackPoints[role] = { ...SETTER_ATTACK_XY };
+      continue;
+    }
+    const zone = attackZoneForRole(role, rot, { r1Mode, weServe });
+    attackPoints[role] = { ...(ATTACK_ZONE_XY[zone] || BASE_ZONE_XY[Number(byRole[role].zone)] || { x: 50, y: 50 }) };
+  }
+  if (byRole.A) {
+    if (!setterDug) attackPoints.A = { ...SETTER_ATTACK_XY };
+    else if (setterFront) attackPoints.A = { ...SETTER_COVER_XY };
+    else attackPoints.A = { ...BLOCK_ZONE_XY[1] };
+  }
+
+  const points = {};
+  if (phase === "block_defense") {
+    for (const role of roles) {
+      if (role === "A") {
+        points.A = setterFront ? { ...SETTER_COVER_XY } : { ...BLOCK_ZONE_XY[1] };
+        continue;
+      }
+      const zone = attackZoneForRole(role, rot, { r1Mode, weServe });
+      points[role] = { ...(BLOCK_ZONE_XY[zone] || attackPoints[role] || { x: 50, y: 50 }) };
+    }
+  } else {
+    Object.assign(points, attackPoints);
+  }
+
+  separateCourtPoints(points);
+  const out = {};
+  for (const slot of slots) {
+    const role = String(slot?.role || "").toUpperCase();
+    if (role && points[role]) out[slot.zone] = { ...points[role] };
+  }
+  return out;
+}
+
+export function rallySetterZone({ slots = [], setterDug = false, rotation = 1 } = {}) {
+  if (!setterDug) return null;
+  const role = emergencySetterRole(slots, rotation);
+  const slot = role ? roleOnCourt(slots, role) : null;
+  return slot ? Number(slot.zone) : null;
+}
+
 /** Зона → роля (огледало на backend formation). */
 const FORMATION_ZONE_ROLE = {
   base: ZONE_ROLE_BASE,
@@ -248,8 +406,22 @@ const FORMATION_ZONE_ROLE = {
   receive: ZONE_ROLE_BASE,
 };
 
-export function playerCourtPosition({ role, zone, phase = "grid", rotation = 1, system = "5-1" }) {
+export function playerCourtPosition({
+  role,
+  zone,
+  phase = "grid",
+  rotation = 1,
+  system = "5-1",
+  setterDug = false,
+  r1Mode = "standard",
+  weServe = false,
+  slots = null,
+}) {
   const sys = String(system || "5-1");
+  if (sys === "5-1" && (phase === "attack" || phase === "block_defense") && Array.isArray(slots)) {
+    const placed = rallyZonePositions({ slots, phase, rotation, setterDug, r1Mode, weServe });
+    if (placed[zone]) return { ...placed[zone] };
+  }
   // Custom role XY stacks are authored for 5-1; other systems use legal zone centers.
   if (sys !== "5-1" || phase === "grid" || !PHASE_ROLE_TABLE[phase]) {
     return { ...(BASE_ZONE_XY[Number(zone)] || GRID_ZONE_XY[Number(zone)] || { x: 50, y: 50 }) };

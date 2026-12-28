@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import RadialStatMenu from "./RadialStatMenu";
 import { hitRadialTarget } from "./radialStatHit";
-import { isFrontRole, nearestZone, playerCourtPosition, positionChipShape, roleChipLabel, roleChipShape, zonePosition } from "../../utils/matchCourtLayout";
+import { isFrontRole, nearestZone, playerCourtPosition, positionChipShape, rallySetterZone, rallyZonePositions, roleChipLabel, roleChipShape, zonePosition } from "../../utils/matchCourtLayout";
 import { findStatGroup, isLiberoPlayer } from "../../utils/matchStatActions";
 import { alignmentStatusBg, checkFormationAlignment, clampCourtPct } from "../../utils/matchOverlap";
 import { positionColor, positionShort, shortPlayerName } from "../../utils/matchPositions";
@@ -30,6 +30,11 @@ export default function MatchCourt({
   /** "tactical" = perspective + precise coords; "grid" = equal slots for setup */
   layout = "tactical",
   phase = "grid",
+  rallyPhase = null,
+  setterDug = false,
+  r1Mode = "standard",
+  weServe = false,
+  courtHeadExtra = null,
   rotation = 1,
   system = "5-1",
   showServe = true,
@@ -55,7 +60,8 @@ export default function MatchCourt({
 
   const isPro = variant === "pro";
   const isTactical = layout === "tactical";
-  const layoutPhase = isTactical ? phase || "serve" : "grid";
+  const layoutPhase = isTactical ? rallyPhase || phase || "serve" : "grid";
+  const rallyLayout = layoutPhase === "attack" || layoutPhase === "block_defense";
   const freeMove = Boolean(positionEditable && isTactical);
   const radialOn = Boolean(radialEnabled && onRadialOpen && isTactical && !freeMove);
   const canInteract = Boolean(editable || onZoneClick || rearrangeable || freeMove || radialOn);
@@ -98,18 +104,24 @@ export default function MatchCourt({
 
   const resolvedPositions = useMemo(() => {
     const out = {};
+    const rallyPlaced =
+      isTactical && rallyLayout && String(system || "5-1") === "5-1"
+        ? rallyZonePositions({ slots, phase: layoutPhase, rotation, setterDug, r1Mode, weServe })
+        : null;
     for (const z of ZONES) {
       const player = byZone[z];
-      const preset = isTactical
-        ? playerCourtPosition({
-            role: player?.role,
-            zone: z,
-            phase: layoutPhase,
-            rotation,
-            system,
-          })
-        : zonePosition({ zone: z, phase: "grid", rotation: 1, system });
-      const ov = positionOverrides?.[z] ?? positionOverrides?.[String(z)];
+      const preset = rallyPlaced?.[z]
+        ? rallyPlaced[z]
+        : isTactical
+          ? playerCourtPosition({
+              role: player?.role,
+              zone: z,
+              phase: layoutPhase,
+              rotation,
+              system,
+            })
+          : zonePosition({ zone: z, phase: "grid", rotation: 1, system });
+      const ov = rallyLayout ? null : positionOverrides?.[z] ?? positionOverrides?.[String(z)];
       out[z] = ov ? clampCourtPct(ov.x, ov.y) : preset;
     }
     if (livePos?.zone != null) {
@@ -117,11 +129,17 @@ export default function MatchCourt({
     }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [slots, isTactical, layoutPhase, rotation, positionOverrides, livePos, system]);
+  }, [slots, isTactical, layoutPhase, rallyLayout, rotation, positionOverrides, livePos, system, setterDug, r1Mode, weServe]);
+
+  const frozenPositionsRef = useRef(null);
+  const menuOpen = Boolean(radial);
+  if (!menuOpen) frozenPositionsRef.current = resolvedPositions;
+  const chipPositions = menuOpen && frozenPositionsRef.current ? frozenPositionsRef.current : resolvedPositions;
+  const settingZone = layoutPhase === "attack" && setterDug ? rallySetterZone({ slots, setterDug, rotation }) : null;
 
   const alignment = useMemo(() => {
     if (!showAlignment && !freeMove) return null;
-    if (layoutPhase === "grid" || layoutPhase === "base") return null;
+    if (layoutPhase === "grid" || layoutPhase === "base" || layoutPhase === "attack" || layoutPhase === "block_defense") return null;
     // Serving team may pre-stack freely (no FIVB zone adjacency at serve contact).
     if (layoutPhase === "serve") return null;
     return checkFormationAlignment(resolvedPositions);
@@ -345,7 +363,7 @@ export default function MatchCourt({
   const openRadialFromZone = (zone, e) => {
     const player = byZone[zone];
     if (!player?.athlete_id) return;
-    const pos = resolvedPositions[zone] || { x: 50, y: 50 };
+    const pos = chipPositions[zone] || resolvedPositions[zone] || { x: 50, y: 50 };
     let x = pos.x;
     let y = pos.y;
     const field = planeRef.current;
@@ -561,11 +579,11 @@ export default function MatchCourt({
 
   const zonesPaintOrder = useMemo(() => {
     return [...ZONES].sort((a, b) => {
-      const ya = resolvedPositions[a]?.y ?? 50;
-      const yb = resolvedPositions[b]?.y ?? 50;
+      const ya = chipPositions[a]?.y ?? 50;
+      const yb = chipPositions[b]?.y ?? 50;
       return ya - yb;
     });
-  }, [resolvedPositions]);
+  }, [chipPositions]);
 
   const renderSlot = (zone) => {
     const player = byZone[zone];
@@ -596,7 +614,7 @@ export default function MatchCourt({
         : player
           ? positionShort(player.position)
           : null;
-    const pos = resolvedPositions[zone] || { x: 50, y: 50 };
+    const pos = chipPositions[zone] || { x: 50, y: 50 };
     const stackZ = isDrag ? 40 : isActive ? 30 : 10 + Math.round(Number(pos.y) || 50);
 
     const style = isTactical
@@ -604,7 +622,10 @@ export default function MatchCourt({
           left: `${pos.x}%`,
           top: `${pos.y}%`,
           zIndex: stackZ,
-          transition: freeMove || isDrag ? "none" : undefined,
+          transition:
+            freeMove || isDrag || menuOpen
+              ? "none"
+              : "left 350ms cubic-bezier(0.22, 1, 0.36, 1), top 350ms cubic-bezier(0.22, 1, 0.36, 1)",
         }
       : { touchAction: rearrangeable ? "none" : undefined };
 
@@ -671,6 +692,24 @@ export default function MatchCourt({
                 {formByAthlete[player.athlete_id].text}
               </span>
             ) : null}
+            {settingZone != null && Number(settingZone) === Number(zone) ? (
+              <span
+                className="matchChipSetMark"
+                title="Вдига"
+                style={{
+                  marginTop: 2,
+                  padding: "1px 5px",
+                  borderRadius: 999,
+                  background: "#f8fafc",
+                  color: "#0f172a",
+                  fontSize: 9,
+                  fontWeight: 800,
+                  lineHeight: 1.2,
+                }}
+              >
+                Вдига
+              </span>
+            ) : null}
           </span>
         ) : (
           <span className={`matchChipEmpty${isActive ? " matchChipEmpty--active" : ""}`}>
@@ -693,6 +732,7 @@ export default function MatchCourt({
         <div className="matchCourtBoardHead">
           {title ? <div className="matchCourtBoardTitle">{title}</div> : null}
           {subtitle ? <div className="matchCourtBoardSub">{subtitle}</div> : null}
+          {courtHeadExtra}
         </div>
       ) : null}
 
@@ -730,7 +770,7 @@ export default function MatchCourt({
             <div className="matchCourtWatermark" aria-hidden>
               <span>VOLLEY COACH</span>
               <span>
-                R{rotation} · {(phase || "base").toUpperCase()}
+                R{rotation} · {(layoutPhase || "base").toUpperCase()}
               </span>
             </div>
 
@@ -790,7 +830,7 @@ export default function MatchCourt({
               <RadialStatMenu
                 x={radial.x}
                 y={radial.y}
-                phase={layoutPhase}
+                phase={phase}
                 zone={radial.zone}
                 role={
                   isLiberoPlayer(byZone[radial.zone])

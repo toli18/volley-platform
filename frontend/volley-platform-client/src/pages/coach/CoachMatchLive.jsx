@@ -19,7 +19,7 @@ import { normalizeError } from "../../utils/normalizeError";
 import MatchLiveCameraPanel from "../../components/matches/MatchLiveCameraPanel";
 import MatchLiveProposalQueue from "../../components/matches/MatchLiveProposalQueue";
 import { cameraOffsetSec } from "../../utils/matchCamera";
-import { playerCourtPosition } from "../../utils/matchCourtLayout";
+import { playerCourtPosition, rallyZonePositions } from "../../utils/matchCourtLayout";
 import { clampCourtPct } from "../../utils/matchOverlap";
 import { saveLiveBoardHandoff } from "../../utils/liveBoardHandoff";
 import { buildLiveAnalytics } from "../../utils/liveMatchAnalytics";
@@ -37,6 +37,38 @@ const PHASES = [
 ];
 
 const NO_PLAYER_ACTIONS = new Set(["opp_point", "our_point", "opp_error"]);
+const PASS_ACTIONS = new Set(["pass_3", "pass_2", "pass_1"]);
+const DIG_ACTIONS = new Set(["dig_plus", "dig_zero", "dig_minus", "dig"]);
+const RALLY_PHASES = [
+  { id: null, label: "Авто" },
+  { id: "attack", label: "Атака" },
+  { id: "block_defense", label: "Блок" },
+  { id: "base", label: "База" },
+];
+
+function deriveRallyMicro(events = [], court = []) {
+  const rows = [...events].sort((a, b) => Number(a.id) - Number(b.id));
+  let rallyPhase = null;
+  let setterDug = false;
+  for (const ev of rows) {
+    if (actionAffectsScore(ev.action) || ev.scored_for === "us" || ev.scored_for === "opp") {
+      rallyPhase = null;
+      setterDug = false;
+      continue;
+    }
+    if (PASS_ACTIONS.has(ev.action)) {
+      rallyPhase = "attack";
+      setterDug = false;
+    } else if (ev.action === "attack_zero" || ev.action === "free_ball") {
+      rallyPhase = "block_defense";
+    } else if (DIG_ACTIONS.has(ev.action)) {
+      rallyPhase = "attack";
+      const player = (court || []).find((row) => Number(row.athlete_id) === Number(ev.athlete_id));
+      setterDug = String(player?.role || "").toUpperCase() === "A";
+    }
+  }
+  return { rallyPhase, setterDug };
+}
 
 const EMPTY_ROW = () => ({
   kills: 0,
@@ -206,6 +238,8 @@ export default function CoachMatchLive() {
   radialRef.current = radial;
   const [error, setError] = useState("");
   const [phaseOverride, setPhaseOverride] = useState(null);
+  const [rallyManual, setRallyManual] = useState(null);
+  const [r1Mode, setR1Mode] = useState("standard");
   const [statsOpen, setStatsOpen] = useState(false);
   const [gateOpen, setGateOpen] = useState(false);
   const [gateServe, setGateServe] = useState(true);
@@ -251,6 +285,16 @@ export default function CoachMatchLive() {
       }),
     [roster, state],
   );
+
+  const rallyAuto = useMemo(
+    () => deriveRallyMicro(state?.recent_events || [], state?.court || []),
+    [state],
+  );
+  const latestEventId = state?.recent_events?.[0]?.id ?? null;
+
+  useEffect(() => {
+    setRallyManual(null);
+  }, [latestEventId, state?.set?.rotation]);
 
   const liveAnalytics = useMemo(
     () =>
@@ -642,20 +686,38 @@ export default function CoachMatchLive() {
   const autoPhase = mset?.we_serve ? "serve" : "receive";
   const activePhase = phaseOverride || state.phase || autoPhase;
   const phaseLabel = PHASES.find((p) => p.id === activePhase)?.label || activePhase;
+  const rallyPhase = rallyManual ?? rallyAuto.rallyPhase;
+  const setterDug = Boolean(rallyAuto.setterDug);
+  const rallyLabel =
+    rallyPhase === "attack" ? "Атака" : rallyPhase === "block_defense" ? "Блок и защита" : rallyPhase === "base" ? "База" : null;
   const posKey = `${mset?.rotation ?? 1}:${activePhase}`;
   const positionOverrides = posByKey[posKey] || null;
+  const showR1Toggle = Number(mset?.rotation) === 1 && !mset?.we_serve;
   const cameraLive = state.camera?.status === "live";
   const pendingProposalCount = (state.proposals || []).filter((row) => row.status === "pending").length;
   const openTacticalBoard = () => {
+    const rallyPlaced =
+      rallyPhase === "attack" || rallyPhase === "block_defense"
+        ? rallyZonePositions({
+            slots: state.court || [],
+            phase: rallyPhase,
+            rotation: mset?.rotation ?? 1,
+            setterDug,
+            r1Mode,
+            weServe: Boolean(mset?.we_serve),
+          })
+        : null;
     const players = (state.court || []).map((player) => {
-      const preset = playerCourtPosition({
-        role: player.role,
-        zone: player.zone,
-        phase: activePhase,
-        rotation: mset?.rotation ?? 1,
-        system: state.system || "5-1",
-      });
-      const ov = positionOverrides?.[player.zone] ?? positionOverrides?.[String(player.zone)];
+      const preset = rallyPlaced?.[player.zone]
+        ? rallyPlaced[player.zone]
+        : playerCourtPosition({
+            role: player.role,
+            zone: player.zone,
+            phase: rallyPhase === "base" ? "base" : activePhase,
+            rotation: mset?.rotation ?? 1,
+            system: state.system || "5-1",
+          });
+      const ov = rallyPlaced ? null : positionOverrides?.[player.zone] ?? positionOverrides?.[String(player.zone)];
       const xy = ov ? clampCourtPct(ov.x, ov.y) : preset;
       return {
         athlete_id: player.athlete_id,
@@ -1138,13 +1200,64 @@ export default function CoachMatchLive() {
           layout="tactical"
           size={fullscreen ? "lg" : "md"}
           phase={activePhase}
+          rallyPhase={positionEditOn ? null : rallyPhase}
+          setterDug={setterDug}
+          r1Mode={r1Mode}
+          weServe={Boolean(mset?.we_serve)}
           rotation={mset?.rotation ?? 1}
           system={state.system || "5-1"}
           slots={state.court || []}
           libero={state.libero}
-          showServe={Boolean(mset?.we_serve) && activePhase === "serve"}
+          showServe={Boolean(mset?.we_serve) && activePhase === "serve" && !rallyPhase}
           title={`Ротация ${mset?.rotation ?? 1}`}
-          subtitle={`${state.system} · ${phaseLabel}`}
+          subtitle={`${state.system} · ${rallyLabel || phaseLabel}`}
+          courtHeadExtra={
+            <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 4, marginTop: 6 }}>
+              {RALLY_PHASES.map((item) => {
+                const active = item.id == null ? rallyManual == null : rallyManual === item.id;
+                return (
+                  <button
+                    key={item.label}
+                    type="button"
+                    disabled={!playing}
+                    aria-pressed={active}
+                    onClick={() => setRallyManual(item.id)}
+                    style={{
+                      minHeight: 28,
+                      padding: "2px 8px",
+                      borderRadius: 999,
+                      border: active ? "1px solid #f8fafc" : "1px solid #334155",
+                      background: active ? "#1e293b" : "transparent",
+                      color: "#e2e8f0",
+                      fontSize: 11,
+                      fontWeight: 700,
+                    }}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
+              {showR1Toggle ? (
+                <button
+                  type="button"
+                  disabled={!playing}
+                  onClick={() => setR1Mode((cur) => (cur === "oh_from_5" ? "standard" : "oh_from_5"))}
+                  style={{
+                    minHeight: 28,
+                    padding: "2px 8px",
+                    borderRadius: 999,
+                    border: "1px solid #334155",
+                    background: "transparent",
+                    color: "#e2e8f0",
+                    fontSize: 11,
+                    fontWeight: 700,
+                  }}
+                >
+                  {r1Mode === "oh_from_5" ? "Р1: Зона 5→4" : "Р1: Стандарт"}
+                </button>
+              ) : null}
+            </div>
+          }
           activeZone={selected?.zone ?? radial?.zone ?? null}
           positionEditable={positionEditOn && Boolean(mset) && mset.status === "in_progress" && !viewOnly && !matchDone}
           positionOverrides={positionOverrides}
