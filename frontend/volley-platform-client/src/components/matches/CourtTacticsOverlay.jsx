@@ -2,9 +2,9 @@ import { useRef } from "react";
 
 import { clampHitter, logicalToViewY, viewToLogicalY } from "../../utils/courtViewMap";
 import {
-  ARROW_TARGET_Y,
+  attackArrows,
   blockShadowPolygon,
-  defenseArrows,
+  coneLabelPoint,
   pickBlockers,
 } from "../../utils/courtTacticsMath";
 
@@ -40,7 +40,7 @@ export default function CourtTacticsOverlay({
   const blockerSet = new Set(blockers);
   const defenders = (players || []).filter((p) => p && !blockerSet.has(p) && Number(p.y) > 18);
   const shadows = shadowOn ? blockers.map((b) => blockShadowPolygon(hitter, b.x)).filter((poly) => poly.length >= 3) : [];
-  const arrows = arrowsOn ? defenseArrows(hitter, blockers, defenders) : [];
+  const arrows = arrowsOn ? attackArrows(hitter, blockers, defenders) : [];
 
   const drawingActive = tool === "pencil" || tool === "arrow";
 
@@ -113,23 +113,30 @@ export default function CourtTacticsOverlay({
         onPointerCancel={onPointerUp}
       >
         <defs>
-          <marker id="courtTacticsArrow" markerUnits="userSpaceOnUse" markerWidth="2.2" markerHeight="2.2" refX="1.8" refY="1.1" orient="auto">
-            <path d="M0,0 L2.2,1.1 L0,2.2 Z" fill="#fde68a" />
+          <marker id="courtTacticsArrow" markerUnits="userSpaceOnUse" markerWidth="2.4" markerHeight="2.4" refX="2" refY="1.2" orient="auto">
+            <path d="M0,0 L2.4,1.2 L0,2.4 Z" fill="#f8fafc" />
           </marker>
           <marker id="courtTacticsDrawArrow" markerUnits="userSpaceOnUse" markerWidth="3.2" markerHeight="3.2" refX="2.6" refY="1.6" orient="auto">
             <path d="M0,0 L3.2,1.6 L0,3.2 Z" fill="#f8fafc" />
           </marker>
         </defs>
-        {shadows.map((poly, idx) => (
-          <polygon key={`shadow-${idx}`} points={poly.map(point).join(" ")} className="courtTacticsShadow" />
-        ))}
+        {shadows.map((poly, idx) => {
+          const label = coneLabelPoint(poly);
+          return (
+            <g key={`shadow-${idx}`}>
+              <polygon points={poly.map(point).join(" ")} className="courtTacticsShadow" />
+              {label ? (
+                <text x={label.x} y={label.y} className="courtTacticsBlockLabel" textAnchor="middle">
+                  БЛОК
+                </text>
+              ) : null}
+            </g>
+          );
+        })}
         {arrows.map((row, idx) => (
-          <line
+          <polyline
             key={`arr-${idx}`}
-            x1={row.from.x}
-            y1={row.from.y}
-            x2={row.to.x}
-            y2={row.to.y ?? ARROW_TARGET_Y}
+            points={row.points.map(point).join(" ")}
             className="courtTacticsDefendArrow"
             vectorEffect="non-scaling-stroke"
             markerEnd="url(#courtTacticsArrow)"

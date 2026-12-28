@@ -13,6 +13,6 @@ export function viewToLogicalY(topPct) {
 export function clampHitter(x, y) {
   return {
     x: Math.min(94, Math.max(6, Number(x) || 50)),
-    y: Math.min(-3, Math.max(-30, Number(y) || -16)),
+    y: Math.min(-4, Math.max(-20, Number(y) || -8)),
   };
 }

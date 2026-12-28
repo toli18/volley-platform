@@ -1,17 +1,16 @@
 /** Block shadow geometry in logical court units. Net is y = 0, our end line is y = 100. */
 
-// 5.25 keeps a 10.5 line spacing closed, so name tags stay apart and the cones still touch.
-export const BLOCK_HALF = 5.25;
-export const SEAM_GAP = 1.2;
+export const BLOCK_HALF = 2.7;
+export const SEAM_GAP = 1.0;
 export const BLOCK_FRONT_Y = 18;
-export const LINE_SPACING = 10.5;
-export const SEAM_SPACING = 17;
+export const LINE_SPACING = 6.4;
+export const SEAM_SPACING = 14;
 export const ARROW_TARGET_Y = 68;
 
 export function hitterForRays(hitter) {
   return {
     x: Number(hitter?.x) || 50,
-    y: Math.min(-2, Number(hitter?.y) || -16),
+    y: Math.min(-2, Number(hitter?.y) || -8),
   };
 }
 
@@ -114,6 +113,15 @@ export function blockShadowPolygon(hitter, bx) {
   return [left, leftHit, ...cornersOnArc(s0, span, dir), rightHit, right];
 }
 
+export function coneLabelPoint(poly) {
+  const deep = (poly || []).filter((p) => p.y >= 28);
+  const src = deep.length ? deep : poly || [];
+  if (!src.length) return null;
+  const x = src.reduce((sum, p) => sum + p.x, 0) / src.length;
+  const y = Math.min(78, Math.max(42, src.reduce((sum, p) => sum + p.y, 0) / src.length));
+  return { x: Math.min(92, Math.max(8, x)), y };
+}
+
 export function rayXAtY(hitter, px, y) {
   const h = hitterForRays(hitter);
   const dx = px - h.x;
@@ -162,20 +170,29 @@ export function openCorridors(hitter, blockers, y = ARROW_TARGET_Y) {
   return open;
 }
 
-export function defenseArrows(hitter, blockers, defenders) {
-  const corridors = openCorridors(hitter, blockers, ARROW_TARGET_Y);
-  if (!corridors.length) return [];
-  const seam = corridors.find((row) => row.kind === "seam") || null;
+function nearestDefender(rows, x, used) {
+  const free = rows.filter((row) => !used.has(row));
+  const pool = free.length ? free : rows;
+  if (!pool.length) return null;
+  return pool.slice().sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x))[0];
+}
+
+export function attackArrows(hitter, blockers, defenders) {
+  const h = { x: Number(hitter?.x) || 50, y: Number(hitter?.y) || -8 };
+  const corridors = openCorridors(hitter, blockers, 12);
+  const seam = seamBetween(blockers);
   const rows = (defenders || []).filter(Boolean);
-  let central = null;
-  if (seam && rows.length) {
-    central = rows.slice().sort((a, b) => Math.abs(a.x - 50) - Math.abs(b.x - 50) || Math.abs(a.x - seam.mid) - Math.abs(b.x - seam.mid))[0];
-  }
-  return rows.map((def) => {
-    const target = central && def === central ? seam : corridors.slice().sort((a, b) => Math.abs(def.x - a.mid) - Math.abs(def.x - b.mid))[0];
-    return {
-      from: def,
-      to: { x: target.mid, y: ARROW_TARGET_Y },
-    };
+  const used = new Set();
+  return corridors.map((corridor) => {
+    const central = corridor.kind === "seam" && rows.length
+      ? rows.slice().sort((a, b) => Math.abs(a.x - 50) - Math.abs(b.x - 50))[0]
+      : null;
+    const def = central || nearestDefender(rows, corridor.mid, used);
+    if (def) used.add(def);
+    const end = def || { x: corridor.mid, y: 74 };
+    if (corridor.kind === "seam" && seam) {
+      return { points: [h, { x: seam.mid, y: 0 }, end] };
+    }
+    return { points: [h, { x: corridor.mid, y: 12 }, end] };
   });
 }

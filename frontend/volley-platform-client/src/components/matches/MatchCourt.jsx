@@ -71,7 +71,7 @@ export default function MatchCourt({
   const [tacticsTool, setTacticsTool] = useState("move");
   const [shadowOn, setShadowOn] = useState(true);
   const [arrowsOn, setArrowsOn] = useState(true);
-  const [hitter, setHitter] = useState({ x: 62, y: -18 });
+  const [hitter, setHitter] = useState({ x: 62, y: -8 });
   const [tacticsPositions, setTacticsPositions] = useState(null);
   const [drawings, setDrawings] = useState([]);
   const tacticsDragRef = useRef(null);
@@ -210,6 +210,7 @@ export default function MatchCourt({
       next[zones[1]] = { x: right, y: 11 };
     }
     setTacticsPositions(next);
+    setHitter((prev) => ({ ...prev, y: -8 }));
   };
 
   const alignment = useMemo(() => {
@@ -695,6 +696,9 @@ export default function MatchCourt({
     const viewY = isTactical ? logicalToViewY(pos.y) : pos.y;
     const stackZ = isDrag ? 40 : isActive ? 30 : 10 + Math.round(Number(pos.y) || 50);
     const edgeRight = isTactical && Number(pos.x) >= 72;
+    const tacticBlockers = tacticsMode ? pickBlockers(courtPlayers, hitter) : [];
+    const closeBlock = tacticBlockers.length === 2 && tacticBlockers[1].x - tacticBlockers[0].x < 10;
+    const blockSide = closeBlock && tacticBlockers[0].zone === zone ? " matchChipSlot--blockLeft" : closeBlock && tacticBlockers[1].zone === zone ? " matchChipSlot--blockRight" : "";
 
     const style = isTactical
       ? {
@@ -751,7 +755,7 @@ export default function MatchCourt({
           isHover ? " matchChipSlot--drop" : ""
         }${front && player ? " matchChipSlot--front" : ""}${!front && player ? " matchChipSlot--back" : ""}${
           edgeRight ? " matchChipSlot--edgeRight" : ""
-        }${
+        }${blockSide}${
           isFault ? " matchChipSlot--fault" : ""
         }${isWarn ? " matchChipSlot--tight" : ""}${
           radialOn && radial && Number(radial.zone) !== zone ? " matchChipSlot--dim" : ""
@@ -974,7 +978,7 @@ export default function MatchCourt({
             type="button"
             onClick={() => {
               setDrawings([]);
-              setHitter({ x: 62, y: -18 });
+              setHitter({ x: 62, y: -8 });
               setTacticsPositions(resolvedPositions);
             }}
           >
