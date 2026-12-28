@@ -15420,7 +15420,28 @@ body:has(.publicWatchPage--fs) {
   touch-action: none;
 }
 .radialStatMenuBtn--grade {
-  font-size: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  width: 56px;
+  height: 56px;
+  padding: 3px 2px;
+  font-size: 16px;
+  line-height: 1;
+}
+.radialStatMenuMark {
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1;
+}
+.radialStatMenuHint {
+  max-width: 52px;
+  font-size: 8px;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
 }
 .radialStatMenu .radialStatMenuBtn--good,
 .radialStatMenu .radialStatMenuBtn--good:hover {
@@ -15821,9 +15842,35 @@ body:has(.publicWatchPage--fs) {
   flex: 0 0 auto;
 }
 .liveTimeoutDot--good { background: #22c55e; }
-.liveTimeoutDot--plus { background: #38bdf8; }
+.liveTimeoutDot--plus { background: #14b8a6; }
+.liveTimeoutDot--neutral { background: #94a3b8; }
 .liveTimeoutDot--minus { background: #f59e0b; }
 .liveTimeoutDot--bad { background: #ef4444; }
+.liveTimeoutLegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.liveTimeoutLegendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #e2e8f0;
+  background: #1e293b;
+}
+.liveTimeoutLegendItem b {
+  font-size: 12px;
+  line-height: 1;
+}
+.liveTimeoutLegendItem--good { background: #15803d; }
+.liveTimeoutLegendItem--plus { background: #0f766e; }
+.liveTimeoutLegendItem--neutral { background: #334155; }
+.liveTimeoutLegendItem--minus { background: #d97706; color: #111827; }
+.liveTimeoutLegendItem--bad { background: #b91c1c; }
 
 .liveOnCourtTableWrap {
   overflow-x: auto;

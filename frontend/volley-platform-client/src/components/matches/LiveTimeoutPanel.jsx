@@ -1,4 +1,5 @@
 import { eventCaption, eventTone } from "../../utils/liveMatchAnalytics";
+import { GRADE_LEGEND } from "../../utils/matchStatActions";
 
 export default function LiveTimeoutPanel({ analytics, onClose = null }) {
   const rotations = analytics?.rotations || [];
@@ -34,6 +35,15 @@ export default function LiveTimeoutPanel({ analytics, onClose = null }) {
         <strong>За таймаута</strong>
         {analytics?.timeoutNote || "Все още няма точки за бележка към таймаута."}
       </p>
+
+      <div className="liveTimeoutLegend" aria-label="Легенда на оценките">
+        {GRADE_LEGEND.map((item) => (
+          <span key={item.symbol} className={`liveTimeoutLegendItem liveTimeoutLegendItem--${item.tone}`}>
+            <b>{item.symbol}</b>
+            {item.hint}
+          </span>
+        ))}
+      </div>
 
       <div className="liveTimeoutRecent">
         <strong>Последни действия</strong>

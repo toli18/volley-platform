@@ -68,7 +68,8 @@ export default function RadialStatMenu({
     const chipX = (Number(x) / 100) * box.width;
     const chipY = (Number(y) / 100) * box.height;
     const fit = Math.min(box.width, box.height);
-    const edge = BTN / 2 + 2;
+    const btn = showGrades ? 56 : BTN;
+    const edge = btn / 2 + 2;
     let radius = RADIUS;
     const maxRadius = Math.max(62, fit / 2 - edge);
     if (radius > maxRadius) radius = maxRadius;
@@ -83,6 +84,7 @@ export default function RadialStatMenu({
       cx,
       cy,
       disc: reach * 2,
+      btn,
       items: items.map((item, i) => ({ ...spots[i], item })),
     };
   }, [box, x, y, groups, grades, showGrades]);
@@ -126,12 +128,14 @@ export default function RadialStatMenu({
               className={`radialStatMenuBtn radialStatMenuBtn--grade radialStatMenuBtn--${tone}${
                 hoverAction === item.action ? " is-active" : ""
               }`}
-              style={{ left, top }}
+              style={{ left, top, width: layout.btn, height: layout.btn }}
               data-radial-group={group?.id || "serve"}
               data-radial-action={item.action}
+              aria-label={`${group?.label || "Оценка"} ${item.label}${item.hint ? ` ${item.hint}` : ""}`}
               onClick={() => onAction?.(item.action)}
             >
-              {item.label}
+              <span className="radialStatMenuMark">{item.label}</span>
+              {item.hint ? <span className="radialStatMenuHint">{item.hint}</span> : null}
             </button>
           );
         }

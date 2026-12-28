@@ -10,9 +10,9 @@ export const MATCH_STAT_GROUPS_LEFT = [
     ctx: "always",
     requirePlayer: true,
     options: [
-      { action: "kill", label: "#", tone: "good" },
-      { action: "attack_zero", label: "0", tone: "neutral" },
-      { action: "attack_error", label: "−", tone: "bad" },
+      { action: "kill", label: "#", hint: "Точка", tone: "good" },
+      { action: "attack_zero", label: "!", hint: "В игра", tone: "neutral" },
+      { action: "attack_error", label: "=", hint: "Грешка", tone: "bad" },
     ],
   },
   {
@@ -21,9 +21,9 @@ export const MATCH_STAT_GROUPS_LEFT = [
     ctx: "serve",
     requirePlayer: false,
     options: [
-      { action: "ace", label: "#", tone: "good" },
-      { action: "serve_in", label: "0", tone: "neutral" },
-      { action: "error", label: "Гр", tone: "bad" },
+      { action: "ace", label: "#", hint: "Ас", tone: "good" },
+      { action: "serve_in", label: "!", hint: "В игра", tone: "neutral" },
+      { action: "error", label: "=", hint: "Грешка", tone: "bad" },
     ],
   },
   {
@@ -32,9 +32,9 @@ export const MATCH_STAT_GROUPS_LEFT = [
     ctx: "always",
     requirePlayer: true,
     options: [
-      { action: "block", label: "#", tone: "good" },
-      { action: "block_touch", label: "0", tone: "neutral" },
-      { action: "block_error", label: "−", tone: "bad" },
+      { action: "block", label: "#", hint: "Точка", tone: "good" },
+      { action: "block_touch", label: "!", hint: "В игра", tone: "neutral" },
+      { action: "block_error", label: "=", hint: "Блок-аут", tone: "bad" },
     ],
   },
   {
@@ -70,10 +70,10 @@ export const MATCH_STAT_GROUPS_RIGHT = [
     ctx: "receive",
     requirePlayer: true,
     options: [
-      { action: "pass_3", label: "#", tone: "good" },
-      { action: "pass_2", label: "+", tone: "good" },
-      { action: "pass_1", label: "−", tone: "neutral" },
-      { action: "pass_error", label: "Гр", tone: "bad" },
+      { action: "pass_3", label: "#", hint: "Перф.", tone: "good" },
+      { action: "pass_2", label: "+", hint: "Добра", tone: "plus" },
+      { action: "pass_1", label: "−", hint: "Слабо", tone: "minus" },
+      { action: "pass_error", label: "=", hint: "Грешка", tone: "bad" },
     ],
   },
   {
@@ -82,10 +82,10 @@ export const MATCH_STAT_GROUPS_RIGHT = [
     ctx: "always",
     requirePlayer: true,
     options: [
-      { action: "set_hash", label: "#", tone: "good" },
-      { action: "set_plus", label: "+", tone: "good" },
-      { action: "set_minus", label: "−", tone: "neutral" },
-      { action: "set_error", label: "Гр", tone: "bad" },
+      { action: "set_hash", label: "#", hint: "Перф.", tone: "good" },
+      { action: "set_plus", label: "+", hint: "Добра", tone: "plus" },
+      { action: "set_minus", label: "−", hint: "Слабо", tone: "minus" },
+      { action: "set_error", label: "=", hint: "Грешка", tone: "bad" },
     ],
   },
   {
@@ -94,9 +94,9 @@ export const MATCH_STAT_GROUPS_RIGHT = [
     ctx: "always",
     requirePlayer: true,
     options: [
-      { action: "dig_plus", label: "+", tone: "good" },
-      { action: "dig_zero", label: "0", tone: "neutral" },
-      { action: "dig_minus", label: "−", tone: "neutral" },
+      { action: "dig_plus", label: "+", hint: "Добра", tone: "plus" },
+      { action: "dig_zero", label: "!", hint: "В игра", tone: "neutral" },
+      { action: "dig_minus", label: "−", hint: "Прехв.", tone: "minus" },
     ],
   },
   {
@@ -229,16 +229,39 @@ export function personalGroupsForPhase(phase, { zone = null, role = null } = {})
   return groups;
 }
 
+export const GRADE_LEGEND = [
+  { symbol: "#", hint: "Точка", tone: "good" },
+  { symbol: "+", hint: "Позитивно", tone: "plus" },
+  { symbol: "!", hint: "В игра", tone: "neutral" },
+  { symbol: "−", hint: "Негативно", tone: "minus" },
+  { symbol: "=", hint: "Грешка", tone: "bad" },
+];
+
 export function gradeTone(grade) {
   const label = String(grade?.label || "");
   if (label === "#") return "good";
   if (label === "+") return "plus";
-  if (label === "0") return "neutral";
+  if (label === "!" || label === "0") return "neutral";
   if (label === "−" || label === "-") return "minus";
-  if (label === "Гр") return "bad";
+  if (label === "=" || label === "Гр") return "bad";
   return grade?.tone || "neutral";
 }
 
 export function findStatGroup(groupId) {
   return MATCH_PERSONAL_STAT_GROUPS.find((g) => g.id === groupId) || null;
+}
+
+export function findGrade(action) {
+  const key = String(action || "");
+  for (const group of MATCH_PERSONAL_STAT_GROUPS) {
+    const grade = group.options?.find((opt) => opt.action === key);
+    if (grade) return grade;
+  }
+  return null;
+}
+
+export function gradeEventLabel(action) {
+  const grade = findGrade(action);
+  if (!grade) return MATCH_ACTION_LABEL[action] || action || "";
+  return grade.hint ? `${grade.label} ${grade.hint}` : grade.label;
 }

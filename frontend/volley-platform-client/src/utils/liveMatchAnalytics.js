@@ -1,6 +1,6 @@
 /** Live аналитика само от събитията на текущия гейм. Не пипа action имената. */
 
-import { MATCH_ACTION_LABEL, SCORE_ACTIONS } from "./matchStatActions";
+import { SCORE_ACTIONS, findGrade, gradeEventLabel, gradeTone } from "./matchStatActions";
 import { shortPlayerName } from "./matchPositions";
 
 const ATTACK_ACTIONS = new Set(["kill", "attack_zero", "attack_error"]);
@@ -225,15 +225,15 @@ function buildTimeoutNote(rows, players) {
 }
 
 export function eventTone(action) {
-  if (["kill", "ace", "block", "pass_3", "set_hash", "opp_error", "our_point"].includes(action)) return "good";
-  if (["pass_2", "dig_plus", "set_plus", "serve_in"].includes(action)) return "plus";
+  const grade = findGrade(action);
+  if (grade) return gradeTone(grade);
+  if (["opp_error", "our_point"].includes(action)) return "good";
   if (OUR_ERRORS.has(action) || action === "opp_point") return "bad";
-  if (["attack_zero", "pass_1", "dig_minus", "set_minus", "block_touch"].includes(action)) return "minus";
   return "neutral";
 }
 
 export function eventCaption(ev) {
   const name = ev?.athlete_name ? shortPlayerName(ev.athlete_name) : "";
-  const action = MATCH_ACTION_LABEL[ev?.action] || ev?.action || "";
+  const action = gradeEventLabel(ev?.action);
   return name ? `${name} · ${action}` : action;
 }
