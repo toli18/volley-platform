@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import RadialStatMenu from "./RadialStatMenu";
+import { hitRadialTarget } from "./radialStatHit";
 import { isFrontRole, nearestZone, playerCourtPosition, positionChipShape, roleChipLabel, roleChipShape, zonePosition } from "../../utils/matchCourtLayout";
+import { findStatGroup } from "../../utils/matchStatActions";
 import { alignmentStatusBg, checkFormationAlignment, clampCourtPct } from "../../utils/matchOverlap";
 import { positionColor, positionShort, shortPlayerName } from "../../utils/matchPositions";
 
@@ -34,6 +37,16 @@ export default function MatchCourt({
   subtitle = "",
   size = "md", // sm | md | lg
   showAlignment = false,
+  radial = null,
+  radialEnabled = false,
+  hoverAction = null,
+  onRadialOpen,
+  onRadialGroup,
+  onRadialAction,
+  onRadialHover,
+  onRadialClose,
+  moveToggle = false,
+  onToggleMove,
 }) {
   const byZone = {};
   for (const s of slots) {
@@ -44,7 +57,20 @@ export default function MatchCourt({
   const isTactical = layout === "tactical";
   const layoutPhase = isTactical ? phase || "serve" : "grid";
   const freeMove = Boolean(positionEditable && isTactical);
-  const canInteract = Boolean(editable || onZoneClick || rearrangeable || freeMove);
+  const radialOn = Boolean(radialEnabled && onRadialOpen && isTactical && !freeMove);
+  const canInteract = Boolean(editable || onZoneClick || rearrangeable || freeMove || radialOn);
+  const radialGesture = useRef(null);
+  const radialCommitLock = useRef(false);
+  const radialOpenRef = useRef(Boolean(radial));
+  const radialHoverRef = useRef(onRadialHover);
+  const radialCloseRef = useRef(onRadialClose);
+  radialOpenRef.current = Boolean(radial);
+  const radialActionRef = useRef(onRadialAction);
+  const radialGroupRef = useRef(onRadialGroup);
+  radialHoverRef.current = onRadialHover;
+  radialCloseRef.current = onRadialClose;
+  radialActionRef.current = onRadialAction;
+  radialGroupRef.current = onRadialGroup;
   const [dragFrom, setDragFrom] = useState(null);
   const [hoverZone, setHoverZone] = useState(null);
   const [selectZone, setSelectZone] = useState(null);
@@ -232,6 +258,44 @@ export default function MatchCourt({
     }
   };
 
+  useEffect(() => {
+    if (!radialOn) return undefined;
+    const onMove = (e) => {
+      if (!radialGesture.current) return;
+      if (radialGesture.current.pointerId != null && e.pointerId !== radialGesture.current.pointerId) return;
+      radialHoverRef.current?.(hitRadialTarget(e.clientX, e.clientY));
+    };
+    const onUp = (e) => {
+      if (!radialGesture.current) return;
+      if (radialGesture.current.pointerId != null && e.pointerId !== radialGesture.current.pointerId) return;
+      finishRadialGesture(e);
+    };
+    const onCancel = (e) => {
+      if (!radialGesture.current) return;
+      if (radialGesture.current.pointerId != null && e.pointerId !== radialGesture.current.pointerId) return;
+      radialGesture.current = null;
+    };
+    const onOutside = (e) => {
+      if (!radialOpenRef.current) return;
+      if (e.target?.closest?.("[data-radial-menu], [data-zone]")) return;
+      if (radialGesture.current) return;
+      const keepSelection = Boolean(
+        e.target?.closest?.(".matchLiveTeamBar, .matchLiveSubOverlay, .matchLiveStatsOverlay, .matchCourtMoveBtn"),
+      );
+      radialCloseRef.current?.(keepSelection ? { keepSelection: true } : undefined);
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onCancel);
+    document.addEventListener("pointerdown", onOutside);
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onCancel);
+      document.removeEventListener("pointerdown", onOutside);
+    };
+  }, [radialOn]);
+
   // Window-level drag tracking — reliable on phone + desktop mouse.
   useEffect(() => {
     if (!freeMove || dragFrom == null) return undefined;
@@ -267,19 +331,77 @@ export default function MatchCourt({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [freeMove, dragFrom]);
 
+  const openRadialFromZone = (zone, e) => {
+    const player = byZone[zone];
+    if (!player?.athlete_id) return;
+    const pos = resolvedPositions[zone] || { x: 50, y: 50 };
+    radialGesture.current = { zone, pointerId: e.pointerId };
+    radialCommitLock.current = false;
+    onRadialOpen?.({
+      athleteId: player.athlete_id,
+      zone: Number(zone),
+      x: pos.x,
+      y: pos.y,
+    });
+    try {
+      layerRef.current?.setPointerCapture?.(e.pointerId);
+    } catch {
+      /* ignore */
+    }
+  };
+
+  const finishRadialGesture = (e) => {
+    const gesture = radialGesture.current;
+    radialGesture.current = null;
+    if (!gesture) return;
+    const hit = e ? hitRadialTarget(e.clientX, e.clientY) : null;
+    if (hit?.kind === "action" && hit.action) {
+      radialCommitLock.current = true;
+      radialActionRef.current?.(hit.action);
+      return;
+    }
+    if (hit?.kind === "group" && hit.groupId) {
+      const group = findStatGroup(hit.groupId);
+      if (group && !group.options?.length && group.action) {
+        radialCommitLock.current = true;
+        radialActionRef.current?.(group.action);
+      } else radialGroupRef.current?.(hit.groupId);
+    }
+  };
+
+  const commitRadialAction = (action) => {
+    if (radialCommitLock.current) return;
+    radialCommitLock.current = true;
+    radialActionRef.current?.(action);
+  };
+
   const onLayerPointerDown = (e) => {
     if (!canInteract || !isTactical) return;
     if (e.button != null && e.button !== 0) return;
+    if (e.target?.closest?.("[data-radial-menu]")) return;
     // Chip handlers own freeMove starts; layer only for empty-court pick / rearrange.
     if (freeMove && e.target !== layerRef.current && e.target?.closest?.("[data-zone]")) return;
     e.preventDefault();
     const zone = findZoneAtClient(e.clientX, e.clientY);
+    if (radialOn) {
+      if (zone == null) {
+        onRadialClose?.();
+        return;
+      }
+      openRadialFromZone(zone, e);
+      return;
+    }
     if (zone == null) return;
     armDrag(zone, e);
   };
 
   const onLayerPointerMove = (e) => {
     if (!isTactical) return;
+    if (radialOn) {
+      if (!radialGesture.current) return;
+      radialHoverRef.current?.(hitRadialTarget(e.clientX, e.clientY));
+      return;
+    }
     if (!rearrangeable && !freeMove) return;
     if (freeMove) return; // window listener owns freeMove
     if (startZone.current == null) return;
@@ -305,6 +427,10 @@ export default function MatchCourt({
 
   const onLayerPointerUp = (e) => {
     if (!isTactical) return;
+    if (radialOn) {
+      finishRadialGesture(e);
+      return;
+    }
     if (freeMove) {
       // Window listener handles freeMove up; ignore duplicate from layer.
       return;
@@ -360,6 +486,10 @@ export default function MatchCourt({
   };
 
   const onLayerPointerCancel = () => {
+    if (radialOn) {
+      radialGesture.current = null;
+      return;
+    }
     if (freeMove) {
       endFreeDrag(null);
       return;
@@ -535,6 +665,19 @@ export default function MatchCourt({
         </div>
       ) : null}
 
+      {moveToggle ? (
+        <div className="matchCourtMoveBar">
+          <button
+            type="button"
+            className={`matchCourtMoveBtn${freeMove ? " is-active" : ""}`}
+            aria-pressed={freeMove}
+            onClick={() => onToggleMove?.()}
+          >
+            Мести позиции
+          </button>
+        </div>
+      ) : null}
+
       {freeMove ? (
         <p className="matchCourtHint">
           {layoutPhase === "serve"
@@ -623,6 +766,19 @@ export default function MatchCourt({
                 <div className="matchCourtRow matchCourtRow--back">{[5, 6, 1].map((z) => renderSlot(z))}</div>
               </>
             )}
+            {radialOn && radial ? (
+              <RadialStatMenu
+                x={radial.x}
+                y={radial.y}
+                phase={layoutPhase}
+                zone={radial.zone}
+                activeGroup={radial.activeGroup}
+                courtRef={planeRef}
+                hoverAction={hoverAction}
+                onGroup={onRadialGroup}
+                onAction={commitRadialAction}
+              />
+            ) : null}
           </div>
         </div>
       </div>

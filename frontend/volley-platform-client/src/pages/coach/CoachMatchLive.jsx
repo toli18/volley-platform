@@ -2,10 +2,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
 import MatchCourt from "../../components/matches/MatchCourt";
-import MatchLiveSideStats, {
+import MatchLiveSideStats from "../../components/matches/MatchLiveSideStats";
+import {
   MATCH_ACTION_LABEL,
   actionAffectsScore,
-} from "../../components/matches/MatchLiveSideStats";
+  findStatGroup,
+} from "../../utils/matchStatActions";
 import axiosInstance from "../../utils/apiClient";
 import { API_PATHS } from "../../utils/apiPaths";
 import { formatServerToast, needsUndoConfirm, useLiveCourtPositions } from "../../utils/liveCourtPositions";
@@ -13,6 +15,9 @@ import { createLiveOfflineQueue, isLiveNetworkError } from "../../utils/liveOffl
 import { positionShort, shortPlayerName, MATCH_FORMATS } from "../../utils/matchPositions";
 import { useToast } from "../../components/ToastProvider";
 import { normalizeError } from "../../utils/normalizeError";
+import MatchLiveCameraPanel from "../../components/matches/MatchLiveCameraPanel";
+import MatchLiveProposalQueue from "../../components/matches/MatchLiveProposalQueue";
+import { cameraOffsetSec } from "../../utils/matchCamera";
 
 const POLL_MS = 2500;
 
@@ -186,6 +191,11 @@ export default function CoachMatchLive() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [selectedId, setSelectedId] = useState(null);
+  const [radial, setRadial] = useState(null);
+  const [radialHover, setRadialHover] = useState(null);
+  const [moveMode, setMoveMode] = useState(false);
+  const radialRef = useRef(null);
+  radialRef.current = radial;
   const [error, setError] = useState("");
   const [phaseOverride, setPhaseOverride] = useState(null);
   const [statsOpen, setStatsOpen] = useState(false);
@@ -193,6 +203,7 @@ export default function CoachMatchLive() {
   const [gateServe, setGateServe] = useState(true);
   const [gateRotation, setGateRotation] = useState(1);
   const [gateMode, setGateMode] = useState("start"); // start | next
+  const [gateCameraBehind, setGateCameraBehind] = useState(false);
   const [shareHint, setShareHint] = useState("");
   const [fullscreen, setFullscreen] = useState(false);
   const rootRef = useRef(null);
@@ -237,6 +248,7 @@ export default function CoachMatchLive() {
     setGateMode(mode);
     setGateServe(true);
     setGateRotation(1);
+    setGateCameraBehind(Boolean(data?.camera?.status === "live"));
     setGateOpen(true);
     if (data?.can_edit_lineup && mode === "next") {
       // keep defaults
@@ -358,13 +370,40 @@ export default function CoachMatchLive() {
   const score = (side) =>
     run(
       async () => {
-        const res = await axiosInstance.post(API_PATHS.TEAM_MATCH_LIVE_SCORE(teamIdNum, matchIdNum), { side });
+        const offset = cameraOffsetSec(state?.camera);
+        const body = offset == null ? { side } : { side, video_offset_sec: offset };
+        const res = await axiosInstance.post(API_PATHS.TEAM_MATCH_LIVE_SCORE(teamIdNum, matchIdNum), body);
         return res.data;
       },
-      { resetPhase: true, autoGate: true, queueItem: { kind: "score", body: { side } } },
+      {
+        resetPhase: true,
+        autoGate: true,
+        queueItem: {
+          kind: "score",
+          body: (() => {
+            const offset = cameraOffsetSec(state?.camera);
+            return offset == null ? { side } : { side, video_offset_sec: offset };
+          })(),
+        },
+      },
     );
 
+  useEffect(() => {
+    setRadial(null);
+    setRadialHover(null);
+    setSelectedId(null);
+    setMoveMode(false);
+  }, [phaseOverride, state?.phase, state?.set?.rotation]);
+
+  const closeRadial = (opts) => {
+    radialRef.current = null;
+    setRadial(null);
+    setRadialHover(null);
+    if (!opts?.keepSelection) setSelectedId(null);
+  };
+
   const undo = () => {
+    closeRadial();
     if (needsUndoConfirm() && !window.confirm("Отмени последното действие?")) return;
     run(
       async () => {
@@ -375,8 +414,8 @@ export default function CoachMatchLive() {
     );
   };
 
-  const recordStat = (action) => {
-    let athleteId = selectedId;
+  const recordStat = (action, athleteIdArg = null) => {
+    let athleteId = athleteIdArg ?? selectedId;
     let serverPlayer = null;
     const isServeTerminal = action === "ace" || action === "error" || action === "serve_in";
     if (isServeTerminal) {
@@ -390,14 +429,16 @@ export default function CoachMatchLive() {
       toast.error("Изберете състезател от корта.");
       return;
     }
+    const offset = cameraOffsetSec(state?.camera);
     const body = {
       action,
       athlete_id: athleteId || null,
       apply_score: actionAffectsScore(action),
+      ...(offset == null ? {} : { video_offset_sec: offset }),
     };
     const showServeToast = isServeTerminal;
     const affectsScore = actionAffectsScore(action);
-    setSelectedId(null);
+    closeRadial();
     run(
       async () => {
         const res = await axiosInstance.post(API_PATHS.TEAM_MATCH_LIVE_STAT(teamIdNum, matchIdNum), body);
@@ -420,6 +461,7 @@ export default function CoachMatchLive() {
   };
 
   const selectPhase = (phaseId) => {
+    closeRadial();
     const auto = state?.set?.we_serve ? "serve" : "receive";
     if (phaseId === auto) {
       setPhaseOverride(null);
@@ -444,7 +486,14 @@ export default function CoachMatchLive() {
   const confirmGate = () =>
     run(
       async () => {
-        const body = { we_serve: gateServe, rotation: gateRotation };
+        if (state?.camera?.status === "live" && !gateCameraBehind) {
+          throw new Error("Потвърдете, че камерата е зад нашия отбор.");
+        }
+        const body = {
+          we_serve: gateServe,
+          rotation: gateRotation,
+          camera_behind_our_team: Boolean(gateCameraBehind),
+        };
         const path =
           gateMode === "next"
             ? API_PATHS.TEAM_MATCH_LIVE_NEXT_SET(teamIdNum, matchIdNum)
@@ -552,6 +601,7 @@ export default function CoachMatchLive() {
   const posKey = `${mset?.rotation ?? 1}:${activePhase}`;
   const positionOverrides = posByKey[posKey] || null;
   const canEditPositions = (activePhase === "receive" || activePhase === "serve") && canWrite;
+  const positionEditOn = Boolean(moveMode && canEditPositions);
   const nextSetNumber = (state.sets || []).length + 1;
   const gateTitle =
     gateMode === "next" ? `Гейм ${nextSetNumber} — подготовка` : "Старт на гейм 1";
@@ -614,6 +664,21 @@ export default function CoachMatchLive() {
                 Промени шестицата →
               </Link>
             ) : null}
+
+            <label className="matchLiveGateCamera">
+              <input
+                type="checkbox"
+                checked={gateCameraBehind}
+                onChange={(e) => setGateCameraBehind(e.target.checked)}
+              />
+              <span>Камерата е зад нашия отбор</span>
+            </label>
+            <Link
+              to={`/coach/teams/${teamIdNum}/matches/${matchIdNum}/camera`}
+              className="matchLiveGateLineupLink"
+            >
+              Отвори камерата на телефона
+            </Link>
 
             <div className="matchLiveGateActions">
               <button type="button" className="matchLiveNext" disabled={busy} onClick={confirmGate}>
@@ -723,6 +788,48 @@ export default function CoachMatchLive() {
           ) : null}
         </div>
       </div>
+
+      <MatchLiveCameraPanel teamId={teamIdNum} matchId={matchIdNum} camera={state.camera} />
+
+      <MatchLiveProposalQueue
+        proposals={state.proposals || []}
+        vision={state.vision}
+        roster={roster}
+        disabled={busy || !canWrite}
+        onConfirm={(proposalId) =>
+          run(async () => {
+            const res = await axiosInstance.post(
+              API_PATHS.TEAM_MATCH_LIVE_PROPOSAL_CONFIRM(teamIdNum, matchIdNum, proposalId),
+            );
+            return res.data;
+          }, { autoGate: true })
+        }
+        onCorrect={(proposalId, body) =>
+          run(async () => {
+            const res = await axiosInstance.post(
+              API_PATHS.TEAM_MATCH_LIVE_PROPOSAL_CORRECT(teamIdNum, matchIdNum, proposalId),
+              body,
+            );
+            return res.data;
+          }, { autoGate: true })
+        }
+        onReject={(proposalId) =>
+          run(async () => {
+            await axiosInstance.post(API_PATHS.TEAM_MATCH_LIVE_PROPOSAL_REJECT(teamIdNum, matchIdNum, proposalId));
+            const res = await axiosInstance.get(API_PATHS.TEAM_MATCH_LIVE(teamIdNum, matchIdNum));
+            return res.data;
+          })
+        }
+      />
+
+      {mset &&
+      Number(mset.set_number) >= Number(state.max_sets || 5) &&
+      (Number(mset.our_score) >= 8 || Number(mset.opp_score) >= 8) &&
+      mset.status === "in_progress" ? (
+        <div className="matchLiveCameraSwitchBanner">
+          Решителен гейм: при 8 точки преместете камерата зад нашия отбор.
+        </div>
+      ) : null}
 
       <div className="matchLiveScore">
         <div className="matchLiveScoreRow">
@@ -900,17 +1007,51 @@ export default function CoachMatchLive() {
           showServe={Boolean(mset?.we_serve) && activePhase === "serve"}
           title={`Ротация ${mset?.rotation ?? 1}`}
           subtitle={`${state.system} · ${phaseLabel}`}
-          activeZone={selected?.zone ?? null}
-          positionEditable={canEditPositions && Boolean(mset) && mset.status === "in_progress" && !viewOnly && !matchDone}
+          activeZone={selected?.zone ?? radial?.zone ?? null}
+          positionEditable={positionEditOn && Boolean(mset) && mset.status === "in_progress" && !viewOnly && !matchDone}
           positionOverrides={positionOverrides}
-          showAlignment={canEditPositions}
+          showAlignment={positionEditOn}
+          moveToggle={canEditPositions && Boolean(mset) && mset.status === "in_progress" && !viewOnly && !matchDone}
+          onToggleMove={() => {
+            closeRadial();
+            setMoveMode((on) => !on);
+          }}
           onPositionsChange={(next) => {
             onPositionsChange(posKey, next);
           }}
-          onZoneClick={(zone) => {
-            const p = (state.court || []).find((s) => Number(s.zone) === Number(zone));
-            if (p) setSelectedId(p.athlete_id);
+          radial={radial}
+          radialEnabled={playing && !positionEditOn}
+          hoverAction={radialHover}
+          onRadialOpen={(next) => {
+            const directServe = activePhase === "serve" && Number(next.zone) === 1;
+            setSelectedId(next.athleteId);
+            setRadialHover(null);
+            setRadial({
+              ...next,
+              activeGroup: directServe ? "serve" : null,
+            });
           }}
+          onRadialGroup={(groupId) => {
+            setRadial((cur) => (cur ? { ...cur, activeGroup: groupId } : cur));
+          }}
+          onRadialHover={(hit) => {
+            if (!hit) {
+              setRadialHover(null);
+              return;
+            }
+            if (hit.kind === "action") setRadialHover(hit.action);
+            if (hit.kind === "group") {
+              const group = findStatGroup(hit.groupId);
+              if (group?.options?.length) {
+                setRadial((cur) => (cur ? { ...cur, activeGroup: group.id } : cur));
+              }
+            }
+          }}
+          onRadialAction={(action) => {
+            const athleteId = radialRef.current?.athleteId ?? selectedId;
+            recordStat(action, athleteId);
+          }}
+          onRadialClose={closeRadial}
         />
       </MatchLiveSideStats>
 

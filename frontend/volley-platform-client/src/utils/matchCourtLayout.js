@@ -6,13 +6,20 @@
  */
 
 export const BASE_ZONE_XY = {
-  4: { x: 18, y: 10 },
-  3: { x: 50, y: 8 },
-  2: { x: 82, y: 10 },
+  4: { x: 18, y: 16 },
+  3: { x: 50, y: 14 },
+  2: { x: 82, y: 16 },
   5: { x: 18, y: 36 },
   6: { x: 50, y: 34 },
   1: { x: 82, y: 54 },
 };
+
+/** Front-line chips stay below the court subtitle and zone badges. */
+export const FRONT_LINE_MIN_Y = 14;
+
+const SERVE_SERVER_XY = { x: 86, y: 84 };
+/** Back-row setter / opposite on serve stands inside zone 1, clear of the server. */
+const SERVE_ZONE1_STACK_XY = { x: 74, y: 52 };
 
 export const GRID_ZONE_XY = { ...BASE_ZONE_XY };
 
@@ -120,9 +127,12 @@ function buildServeAttackXy(zoneRoleByRot) {
     for (const [zoneStr, role] of Object.entries(zones)) {
       const officialZone = Number(zoneStr);
       const target = serveAttackTargetZone(role, rot, officialZone);
-      // Сервиращият малко по-назад/встрани; останалите в центъра на атакуващата зона
+      // Server stands on the service line. A back-row setter or opposite
+      // who attacks from zone 1 stays inside the court, apart from the server.
       if (officialZone === 1) {
-        row[role] = { x: 86, y: 62 };
+        row[role] = { ...SERVE_SERVER_XY };
+      } else if (target === 1) {
+        row[role] = { ...SERVE_ZONE1_STACK_XY };
       } else {
         row[role] = { ...(BASE_ZONE_XY[target] || BASE_ZONE_XY[officialZone]) };
       }
@@ -155,44 +165,44 @@ const RECEIVE_ROLE_XY = {
     P1: { x: 72, y: 54 },
     A: { x: 84, y: 72 },
     P2: { x: 22, y: 54 },
-    C2: { x: 50, y: 56 },
-    L: { x: 50, y: 56 },
+    C2: { x: 50, y: 58 },
+    L: { x: 50, y: 58 },
   },
   2: {
     P2: { x: 22, y: 48 },
-    O: { x: 72, y: 14 },
-    C1: { x: 86, y: 34 },
-    A: { x: 68, y: 24 },
-    C2: { x: 50, y: 56 },
-    L: { x: 50, y: 56 },
-    P1: { x: 76, y: 56 },
+    O: { x: 78, y: 16 },
+    C1: { x: 86, y: 36 },
+    A: { x: 58, y: 32 },
+    C2: { x: 50, y: 58 },
+    L: { x: 50, y: 58 },
+    P1: { x: 78, y: 58 },
   },
   3: {
     C2: { x: 20, y: 20 },
-    L: { x: 52, y: 56 },
+    L: { x: 46, y: 72 },
     P2: { x: 28, y: 52 },
     O: { x: 82, y: 18 },
     A: { x: 40, y: 36 },
-    P1: { x: 58, y: 56 },
+    P1: { x: 62, y: 54 },
     C1: { x: 82, y: 72 },
   },
   4: {
-    A: { x: 16, y: 14 },
-    C2: { x: 22, y: 26 },
-    L: { x: 42, y: 56 },
-    P2: { x: 58, y: 56 },
-    P1: { x: 30, y: 56 },
-    C1: { x: 50, y: 40 },
+    A: { x: 14, y: 18 },
+    C2: { x: 32, y: 34 },
+    L: { x: 46, y: 72 },
+    P2: { x: 62, y: 54 },
+    P1: { x: 24, y: 50 },
+    C1: { x: 52, y: 38 },
     O: { x: 86, y: 78 },
   },
   5: {
     P1: { x: 20, y: 48 },
-    A: { x: 62, y: 14 },
-    C2: { x: 78, y: 20 },
-    L: { x: 52, y: 76 },
-    C1: { x: 50, y: 50 },
-    O: { x: 58, y: 82 },
-    P2: { x: 76, y: 56 },
+    A: { x: 62, y: 16 },
+    C2: { x: 78, y: 22 },
+    L: { x: 42, y: 68 },
+    C1: { x: 50, y: 48 },
+    O: { x: 66, y: 86 },
+    P2: { x: 76, y: 54 },
   },
   6: {
     C1: { x: 20, y: 18 },
@@ -247,9 +257,15 @@ export function playerCourtPosition({ role, zone, phase = "grid", rotation = 1, 
   const rot = clampRot(rotation);
   const table = PHASE_ROLE_TABLE[phase][rot] || PHASE_ROLE_TABLE[phase][1];
   const key = String(role || "").toUpperCase();
-  if (key && table[key]) return { ...table[key] };
+  if (key && table[key]) return liftFrontLine({ ...table[key] }, key, rot);
   if (key === "L" && table.C2) return { ...table.C2 };
   return zonePosition({ zone, phase, rotation: rot, system: sys });
+}
+
+function liftFrontLine(xy, role, rotation) {
+  if (!xy || !isFrontRole(role, rotation)) return xy;
+  if (Number(xy.y) >= FRONT_LINE_MIN_Y) return xy;
+  return { ...xy, y: FRONT_LINE_MIN_Y };
 }
 
 export function zonePosition({ zone, phase = "grid", rotation = 1, system = "5-1" }) {

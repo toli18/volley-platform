@@ -1,297 +1,10 @@
 import { useMemo, useState } from "react";
 
 import { positionShort, shortPlayerName } from "../../utils/matchPositions";
-
-/**
- * Категория → опции (# / + / − / гр.).
- * action без options = директен бутон (едно натискане).
- */
-export const MATCH_STAT_GROUPS_LEFT = [
-  {
-    id: "attack",
-    label: "Атака",
-    ctx: "always",
-    requirePlayer: true,
-    options: [
-      { action: "kill", label: "#", tone: "good" },
-      { action: "attack_zero", label: "0", tone: "neutral" },
-      { action: "attack_error", label: "−", tone: "bad" },
-    ],
-  },
-  {
-    id: "serve",
-    label: "Сервис",
-    ctx: "serve",
-    requirePlayer: false,
-    options: [
-      { action: "ace", label: "#", tone: "good" },
-      { action: "serve_in", label: "0", tone: "neutral" },
-      { action: "error", label: "Гр", tone: "bad" },
-    ],
-  },
-  {
-    id: "block",
-    label: "Блок",
-    ctx: "always",
-    requirePlayer: true,
-    options: [
-      { action: "block", label: "#", tone: "good" },
-      { action: "block_touch", label: "0", tone: "neutral" },
-      { action: "block_error", label: "−", tone: "bad" },
-    ],
-  },
-  {
-    id: "opp_attack",
-    label: "Ат.OPP",
-    ctx: "always",
-    requirePlayer: false,
-    action: "opp_point",
-    tone: "bad",
-  },
-  {
-    id: "opp_error",
-    label: "Гр.OPP",
-    ctx: "always",
-    requirePlayer: false,
-    action: "opp_error",
-    tone: "good",
-  },
-  {
-    id: "indiv_error",
-    label: "Гр.Инд",
-    ctx: "always",
-    requirePlayer: true,
-    action: "indiv_error",
-    tone: "bad",
-  },
-];
-
-export const MATCH_STAT_GROUPS_RIGHT = [
-  {
-    id: "pass",
-    label: "Поср.",
-    ctx: "receive",
-    requirePlayer: true,
-    options: [
-      { action: "pass_3", label: "#", tone: "good" },
-      { action: "pass_2", label: "+", tone: "good" },
-      { action: "pass_1", label: "−", tone: "neutral" },
-      { action: "pass_error", label: "Гр", tone: "bad" },
-    ],
-  },
-  {
-    id: "set",
-    label: "Вдиг.",
-    ctx: "always",
-    requirePlayer: true,
-    options: [
-      { action: "set_hash", label: "#", tone: "good" },
-      { action: "set_plus", label: "+", tone: "good" },
-      { action: "set_minus", label: "−", tone: "neutral" },
-      { action: "set_error", label: "Гр", tone: "bad" },
-    ],
-  },
-  {
-    id: "dig",
-    label: "Защита",
-    ctx: "always",
-    requirePlayer: true,
-    options: [
-      { action: "dig_plus", label: "+", tone: "good" },
-      { action: "dig_zero", label: "0", tone: "neutral" },
-      { action: "dig_minus", label: "−", tone: "neutral" },
-    ],
-  },
-  {
-    id: "free_ball",
-    label: "Free",
-    ctx: "always",
-    requirePlayer: true,
-    action: "free_ball",
-    tone: "neutral",
-  },
-];
-
-/** Плосък списък за video coding / обратна съвместимост. */
-function flattenGroups(groups) {
-  const out = [];
-  for (const g of groups) {
-    if (g.options?.length) {
-      for (const opt of g.options) {
-        out.push({ action: opt.action, label: `${g.label} ${opt.label}`, tone: opt.tone, ctx: g.ctx });
-      }
-    } else if (g.action) {
-      out.push({ action: g.action, label: g.label, tone: g.tone || "neutral", ctx: g.ctx });
-    }
-  }
-  return out;
-}
-
-export const MATCH_STAT_SIDE_LEFT = flattenGroups(MATCH_STAT_GROUPS_LEFT);
-export const MATCH_STAT_SIDE_RIGHT = flattenGroups(MATCH_STAT_GROUPS_RIGHT);
-
-export const MATCH_ACTION_LABEL = {
-  kill: "Атака #",
-  attack_zero: "Атака 0",
-  attack_error: "Атака −",
-  ace: "Ас #",
-  serve_in: "Сервис 0",
-  error: "Грешка сервис",
-  block: "Блок #",
-  block_touch: "Блок touch / 0",
-  block_error: "Блок −",
-  dig: "Защита",
-  dig_plus: "Защита +",
-  dig_zero: "Защита 0",
-  dig_minus: "Защита −",
-  set_hash: "Вдигане #",
-  set_plus: "Вдигане +",
-  set_minus: "Вдигане −",
-  set_error: "Грешка вдигане",
-  pass_1: "Пос. −",
-  pass_2: "Пос. +",
-  pass_3: "Пос. #",
-  pass_error: "Грешка поср.",
-  free_ball: "Free ball",
-  opp_point: "Атака / точка на противника",
-  our_point: "Точка НИЕ",
-  opp_error: "Грешка на противника",
-  team_error: "Отборна грешка",
-  indiv_error: "Индивидуална грешка (мрежа, улавяне, двойно, линия…)",
-  substitution: "Смяна",
-};
-
-/** Действия, които местят резултат / сервис / ротация (side-out). */
-export const SCORE_ACTIONS = new Set([
-  "kill",
-  "ace",
-  "block",
-  "our_point",
-  "opp_error",
-  "attack_error",
-  "error",
-  "pass_error",
-  "opp_point",
-  "team_error",
-  "indiv_error",
-  "block_error",
-  "set_error",
-]);
-
-/** Посрещане #/+/- и защита — само статистика, без точка и без ротация. */
-export function actionAffectsScore(action) {
-  return SCORE_ACTIONS.has(action);
-}
-
-/** Кои бутони са активни според фазата (сервис / посрещане). */
-export function actionEnabledForPhase(ctx, phase) {
-  if (!ctx || ctx === "always") return true;
-  if (phase === "base") return true;
-  if (ctx === "serve") return phase === "serve";
-  if (ctx === "receive") return phase === "receive";
-  return true;
-}
-
-const NO_PLAYER_ACTIONS = new Set([
-  "opp_error",
-  "opp_point",
-  "ace",
-  "serve_in",
-  "error",
-  "our_point",
-]);
-
-function SideCol({
-  groups,
-  side,
-  disabled,
-  phase,
-  onStat,
-  extraTop = null,
-  requirePlayer = false,
-  openGroupId,
-  onToggleGroup,
-}) {
-  return (
-    <div className={`matchLiveSideCol matchLiveSideCol--${side}`} role="group" aria-label={`Статистика ${side}`}>
-      {extraTop}
-      {groups.map((g) => {
-        const ctxOk = actionEnabledForPhase(g.ctx, phase);
-        const groupNeedsPlayer = Boolean(g.requirePlayer) && requirePlayer;
-        const isOpen = openGroupId === g.id;
-        const hasOptions = Array.isArray(g.options) && g.options.length > 0;
-
-        if (!hasOptions) {
-          const action = g.action;
-          const needsPlayer = requirePlayer && !NO_PLAYER_ACTIONS.has(action);
-          const isOff = disabled || !ctxOk || needsPlayer;
-          return (
-            <button
-              key={g.id}
-              type="button"
-              className={`matchLiveStatBtn matchLiveSideBtn matchLiveStatBtn--${g.tone || "neutral"}${
-                ctxOk ? "" : " is-ctxOff"
-              }`}
-              disabled={isOff}
-              onClick={() => onStat?.(action)}
-              title={
-                needsPlayer
-                  ? "Първо избери състезател от корта"
-                  : ctxOk
-                    ? MATCH_ACTION_LABEL[action] || g.label
-                    : `${MATCH_ACTION_LABEL[action] || g.label} (не за тази фаза)`
-              }
-            >
-              {g.label}
-            </button>
-          );
-        }
-
-        const isOff = disabled || !ctxOk || groupNeedsPlayer;
-        return (
-          <div key={g.id} className={`matchLiveStatGroup${isOpen ? " is-open" : ""}`}>
-            <button
-              type="button"
-              className={`matchLiveStatBtn matchLiveSideBtn matchLiveStatBtn--group${ctxOk ? "" : " is-ctxOff"}${
-                isOpen ? " is-open" : ""
-              }`}
-              disabled={isOff}
-              onClick={() => onToggleGroup?.(isOpen ? null : g.id)}
-              title={
-                groupNeedsPlayer
-                  ? "Първо избери състезател от корта"
-                  : ctxOk
-                    ? g.label
-                    : `${g.label} (не за тази фаза)`
-              }
-            >
-              {g.label}
-            </button>
-            {isOpen ? (
-              <div className="matchLiveStatOptions" role="group" aria-label={`${g.label} опции`}>
-                {g.options.map((opt) => (
-                  <button
-                    key={opt.action}
-                    type="button"
-                    className={`matchLiveStatBtn matchLiveSideBtn matchLiveStatBtn--${opt.tone} matchLiveStatBtn--sym`}
-                    disabled={disabled}
-                    onClick={() => {
-                      onToggleGroup?.(null);
-                      onStat?.(opt.action);
-                    }}
-                    title={MATCH_ACTION_LABEL[opt.action] || opt.label}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-            ) : null}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
+import {
+  MATCH_ACTION_LABEL,
+  MATCH_TEAM_STAT_ACTIONS,
+} from "../../utils/matchStatActions";
 
 function findCourtRole(court = [], ...roles) {
   const want = new Set(roles.map((r) => String(r).toUpperCase()));
@@ -519,11 +232,8 @@ export default function MatchLiveSideStats({
 }) {
   const [subOpen, setSubOpen] = useState(false);
   const [doubleOpen, setDoubleOpen] = useState(false);
-  const [openGroupId, setOpenGroupId] = useState(null);
-
-  const leftGroups = useMemo(() => MATCH_STAT_GROUPS_LEFT, []);
-  const rightGroups = useMemo(() => MATCH_STAT_GROUPS_RIGHT, []);
   const doubleActive = Boolean(doubleSub?.active);
+  void phase;
 
   const subBtn = onSub ? (
     <button
@@ -572,17 +282,24 @@ export default function MatchLiveSideStats({
   ) : null;
 
   return (
-    <div className="matchLiveCourtRow">
-      <SideCol
-        groups={leftGroups}
-        side="left"
-        disabled={disabled}
-        phase={phase}
-        onStat={onStat}
-        requirePlayer={!selected}
-        openGroupId={openGroupId}
-        onToggleGroup={setOpenGroupId}
-      />
+    <div className="matchLiveCourtRow matchLiveCourtRow--radial">
+      <div className="matchLiveTeamBar" role="group" aria-label="Отборни действия">
+        {MATCH_TEAM_STAT_ACTIONS.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            className={`matchLiveStatBtn matchLiveSideBtn matchLiveStatBtn--${item.tone || "neutral"}`}
+            disabled={disabled}
+            onClick={() => onStat?.(item.action)}
+            title={MATCH_ACTION_LABEL[item.action] || item.label}
+          >
+            {item.label}
+          </button>
+        ))}
+        {subBtn}
+        {doubleSubBtn}
+        {statsBtn}
+      </div>
       <div className="matchLiveCourtMain">
         <div className={`matchLiveSelected matchLiveSideSelected${selected ? " is-picked" : ""}`}>
           {selected ? (
@@ -598,7 +315,7 @@ export default function MatchLiveSideStats({
               ) : null}
             </>
           ) : (
-            <span>{disabled ? "Въвеждането е спряно" : "Избери състезател от корта"}</span>
+            <span>{disabled ? "Въвеждането е спряно" : "Натисни състезател за действие"}</span>
           )}
         </div>
         {children}
@@ -618,28 +335,17 @@ export default function MatchLiveSideStats({
                 <span>
                   {ev.our_score}:{ev.opp_score}
                 </span>
+                {ev.video_offset_sec != null ? (
+                  <span>
+                    {Math.floor(Number(ev.video_offset_sec) / 60)}:
+                    {String(Math.floor(Number(ev.video_offset_sec) % 60)).padStart(2, "0")}
+                  </span>
+                ) : null}
               </div>
             );
           })}
         </div>
       </div>
-      <SideCol
-        groups={rightGroups}
-        side="right"
-        disabled={disabled}
-        phase={phase}
-        onStat={onStat}
-        requirePlayer={!selected}
-        openGroupId={openGroupId}
-        onToggleGroup={setOpenGroupId}
-        extraTop={
-          <>
-            {subBtn}
-            {doubleSubBtn}
-            {statsBtn}
-          </>
-        }
-      />
       {onSub ? (
         <SubDrawer
           key={subOpen ? "open" : "closed"}

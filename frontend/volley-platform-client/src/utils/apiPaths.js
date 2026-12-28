@@ -193,6 +193,45 @@ export const API_PATHS = {
     `/api/teams/${teamId}/matches/${matchId}/video-coding/proposals/${proposalId}/approve`,
   TEAM_MATCH_VIDEO_CODING_REJECT: (teamId, matchId, proposalId) =>
     `/api/teams/${teamId}/matches/${matchId}/video-coding/proposals/${proposalId}/reject`,
+  TEAM_MATCH_CAMERA: (teamId, matchId) => `/api/teams/${teamId}/matches/${matchId}/camera`,
+  TEAM_MATCH_CAMERA_START: (teamId, matchId) => `/api/teams/${teamId}/matches/${matchId}/camera/start`,
+  TEAM_MATCH_CAMERA_CONFIRM: (teamId, matchId) => `/api/teams/${teamId}/matches/${matchId}/camera/confirm`,
+  TEAM_MATCH_CAMERA_REVIEW: (teamId, matchId) => `/api/teams/${teamId}/matches/${matchId}/camera/review`,
+  TEAM_MATCH_CAMERA_CHUNK: (teamId, matchId, sessionId) =>
+    `/api/teams/${teamId}/matches/${matchId}/camera/${sessionId}/chunk`,
+  TEAM_MATCH_CAMERA_STOP: (teamId, matchId, sessionId) =>
+    `/api/teams/${teamId}/matches/${matchId}/camera/${sessionId}/stop`,
+  TEAM_MATCH_CAMERA_SIGNAL: (teamId, matchId, sessionId) =>
+    `/api/teams/${teamId}/matches/${matchId}/camera/${sessionId}/signal`,
+  TEAM_MATCH_CAMERA_SIGNALS: (teamId, matchId, sessionId) =>
+    `/api/teams/${teamId}/matches/${matchId}/camera/${sessionId}/signals`,
+  TEAM_MATCH_CAMERA_RECORDING: (teamId, matchId, sessionId) =>
+    `/api/teams/${teamId}/matches/${matchId}/camera/${sessionId}/recording`,
+  TEAM_MATCH_CAMERA_RECORDING_UPLOAD: (teamId, matchId) =>
+    `/api/teams/${teamId}/matches/${matchId}/camera/recording`,
+  TEAM_MATCH_CAMERA_RECORDING_PLAY: (teamId, matchId, sessionId, ticket) =>
+    `/api/teams/${teamId}/matches/${matchId}/camera/${sessionId}/recording-play?ticket=${encodeURIComponent(ticket)}`,
+  TEAM_MATCH_CAMERA_PLAYBACK_TICKET: (teamId, matchId, sessionId) =>
+    `/api/teams/${teamId}/matches/${matchId}/camera/${sessionId}/playback-ticket`,
+  TEAM_MATCH_CAMERA_ANALYZE: (teamId, matchId, sessionId) =>
+    `/api/teams/${teamId}/matches/${matchId}/camera/${sessionId}/analyze`,
+  TEAM_MATCH_CAMERA_ANALYZE_STATUS: (teamId, matchId) =>
+    `/api/teams/${teamId}/matches/${matchId}/camera/analyze`,
+  TEAM_MATCH_VIDEO_REVIEW: (teamId, matchId) => `/api/teams/${teamId}/matches/${matchId}/video-review`,
+  TEAM_MATCH_VIDEO_REVIEW_CONFIRM: (teamId, matchId, proposalId) =>
+    `/api/teams/${teamId}/matches/${matchId}/video-review/proposals/${proposalId}/confirm`,
+  TEAM_MATCH_VIDEO_REVIEW_CORRECT: (teamId, matchId, proposalId) =>
+    `/api/teams/${teamId}/matches/${matchId}/video-review/proposals/${proposalId}/correct`,
+  TEAM_MATCH_VIDEO_REVIEW_REJECT: (teamId, matchId, proposalId) =>
+    `/api/teams/${teamId}/matches/${matchId}/video-review/proposals/${proposalId}/reject`,
+  TEAM_MATCH_CAMERA_FRAME: (teamId, matchId, sessionId) =>
+    `/api/teams/${teamId}/matches/${matchId}/camera/${sessionId}/frame`,
+  TEAM_MATCH_LIVE_PROPOSAL_CONFIRM: (teamId, matchId, proposalId) =>
+    `/api/teams/${teamId}/matches/${matchId}/live/proposals/${proposalId}/confirm`,
+  TEAM_MATCH_LIVE_PROPOSAL_CORRECT: (teamId, matchId, proposalId) =>
+    `/api/teams/${teamId}/matches/${matchId}/live/proposals/${proposalId}/correct`,
+  TEAM_MATCH_LIVE_PROPOSAL_REJECT: (teamId, matchId, proposalId) =>
+    `/api/teams/${teamId}/matches/${matchId}/live/proposals/${proposalId}/reject`,
   PUBLIC_MATCH_LIVE: (token) => `/api/public/match-live/${token}`,
   PUBLIC_MATCH_LIVE_SCORE: (token) => `/api/public/match-live/${token}/score`,
   PUBLIC_MATCH_LIVE_STAT: (token) => `/api/public/match-live/${token}/stat`,

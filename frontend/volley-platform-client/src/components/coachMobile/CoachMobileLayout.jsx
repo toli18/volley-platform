@@ -36,7 +36,7 @@ function CoachMobileLayoutBody() {
   const isChatThread = isCoachMobileChatThreadPath(pathname);
   const isTeamHubChat =
     /^\/coach\/teams\/[^/]+$/.test(pathname) && (searchParams.get("tab") || "overview") === "chat";
-  const isMatchLive = /\/matches\/[^/]+\/live(?:\/|$)/.test(pathname);
+  const isMatchLive = /\/matches\/[^/]+\/(?:live|camera)(?:\/|$)/.test(pathname);
   const hideBottomNav = isMatchLive || isChatThread || isTeamHubChat || composerFocused;
   const isChatViewport = isChatThread || isTeamHubChat;
   const showBack =

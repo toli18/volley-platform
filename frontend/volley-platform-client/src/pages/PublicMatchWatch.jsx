@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 
 import MatchCourt from "../components/matches/MatchCourt";
-import MatchLiveSideStats, { actionAffectsScore } from "../components/matches/MatchLiveSideStats";
+import MatchLiveSideStats from "../components/matches/MatchLiveSideStats";
+import { actionAffectsScore, findStatGroup } from "../utils/matchStatActions";
 import axiosInstance from "../utils/apiClient";
 import { API_PATHS } from "../utils/apiPaths";
 import { formatServerToast, needsUndoConfirm, useLiveCourtPositions } from "../utils/liveCourtPositions";
@@ -33,6 +34,11 @@ export default function PublicMatchWatch() {
   const [fullscreen, setFullscreen] = useState(false);
   const [phaseOverride, setPhaseOverride] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
+  const [radial, setRadial] = useState(null);
+  const [radialHover, setRadialHover] = useState(null);
+  const [moveMode, setMoveMode] = useState(false);
+  const radialRef = useRef(null);
+  radialRef.current = radial;
 
   const setStatsMode = (on) => {
     const next = new URLSearchParams(searchParams);
@@ -191,7 +197,15 @@ export default function PublicMatchWatch() {
       { resetPhase: true, queueItem: { kind: "score", body: { side } } },
     );
 
+  const closeRadial = (opts) => {
+    radialRef.current = null;
+    setRadial(null);
+    setRadialHover(null);
+    if (!opts?.keepSelection) setSelectedId(null);
+  };
+
   const undo = () => {
+    closeRadial();
     if (needsUndoConfirm() && !window.confirm("Отмени последното действие?")) return;
     run(
       async () => (await axiosInstance.post(API_PATHS.PUBLIC_MATCH_LIVE_UNDO(token))).data,
@@ -199,8 +213,8 @@ export default function PublicMatchWatch() {
     );
   };
 
-  const recordStat = (action) => {
-    let athleteId = selectedId;
+  const recordStat = (action, athleteIdArg = null) => {
+    let athleteId = athleteIdArg ?? selectedId;
     let serverPlayer = null;
     const isServeTerminal = action === "ace" || action === "error" || action === "serve_in";
     if (isServeTerminal) {
@@ -220,7 +234,7 @@ export default function PublicMatchWatch() {
       athlete_id: athleteId || null,
       apply_score: affectsScore,
     };
-    setSelectedId(null);
+    closeRadial();
     run(
       async () => (await axiosInstance.post(API_PATHS.PUBLIC_MATCH_LIVE_STAT(token), body)).data,
       { resetPhase: affectsScore, queueItem: { kind: "stat", body } },
@@ -243,6 +257,13 @@ export default function PublicMatchWatch() {
     if (!state || !selectedId) return null;
     return (state.court || []).find((p) => Number(p.athlete_id) === Number(selectedId)) || null;
   }, [state, selectedId]);
+
+  useEffect(() => {
+    setRadial(null);
+    setRadialHover(null);
+    setSelectedId(null);
+    setMoveMode(false);
+  }, [phaseOverride, state?.phase, state?.set?.rotation]);
 
   if (loading) {
     return (
@@ -274,6 +295,7 @@ export default function PublicMatchWatch() {
   const posKey = `${mset?.rotation ?? 1}:${activePhase}`;
   const positionOverrides = posByKey[posKey] || null;
   const canEditPositions = statsMode && (activePhase === "receive" || activePhase === "serve") && canWrite;
+  const positionEditOn = Boolean(moveMode && canEditPositions);
 
   if (!statsMode) {
     return (
@@ -439,6 +461,7 @@ export default function PublicMatchWatch() {
                 aria-selected={activePhase === p.id}
                 className={`matchLivePhaseBtn${activePhase === p.id ? " is-active" : ""}`}
                 onClick={() => {
+                  closeRadial();
                   const next = p.id === autoPhase ? null : p.id;
                   setPhaseOverride(next);
                   load(next || undefined).catch(() => {});
@@ -525,17 +548,51 @@ export default function PublicMatchWatch() {
           showServe={Boolean(mset?.we_serve) && activePhase === "serve"}
           title={`Ротация ${mset?.rotation ?? 1}`}
           subtitle={`${state.system} · ${phaseLabel}`}
-          activeZone={selected?.zone ?? null}
-          positionEditable={canEditPositions && Boolean(mset) && mset.status !== "finished"}
+          activeZone={selected?.zone ?? radial?.zone ?? null}
+          positionEditable={positionEditOn && Boolean(mset) && mset.status !== "finished"}
           positionOverrides={positionOverrides}
-          showAlignment={canEditPositions}
+          showAlignment={positionEditOn}
+          moveToggle={canEditPositions && Boolean(mset) && mset.status !== "finished"}
+          onToggleMove={() => {
+            closeRadial();
+            setMoveMode((on) => !on);
+          }}
           onPositionsChange={(next) => {
             onPositionsChange(posKey, next);
           }}
-          onZoneClick={(zone) => {
-            const p = (state.court || []).find((s) => Number(s.zone) === Number(zone));
-            if (p) setSelectedId(p.athlete_id);
+          radial={radial}
+          radialEnabled={canWrite && !positionEditOn}
+          hoverAction={radialHover}
+          onRadialOpen={(next) => {
+            const directServe = activePhase === "serve" && Number(next.zone) === 1;
+            setSelectedId(next.athleteId);
+            setRadialHover(null);
+            setRadial({
+              ...next,
+              activeGroup: directServe ? "serve" : null,
+            });
           }}
+          onRadialGroup={(groupId) => {
+            setRadial((cur) => (cur ? { ...cur, activeGroup: groupId } : cur));
+          }}
+          onRadialHover={(hit) => {
+            if (!hit) {
+              setRadialHover(null);
+              return;
+            }
+            if (hit.kind === "action") setRadialHover(hit.action);
+            if (hit.kind === "group") {
+              const group = findStatGroup(hit.groupId);
+              if (group?.options?.length) {
+                setRadial((cur) => (cur ? { ...cur, activeGroup: group.id } : cur));
+              }
+            }
+          }}
+          onRadialAction={(action) => {
+            const athleteId = radialRef.current?.athleteId ?? selectedId;
+            recordStat(action, athleteId);
+          }}
+          onRadialClose={closeRadial}
         />
       </MatchLiveSideStats>
     </div>

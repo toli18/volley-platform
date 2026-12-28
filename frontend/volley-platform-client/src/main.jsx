@@ -77,6 +77,7 @@ const CoachMatchSetup = React.lazy(() => import("./pages/coach/CoachMatchSetup.j
 const CoachMatchLive = React.lazy(() => import("./pages/coach/CoachMatchLive.jsx"));
 const CoachMatchReport = React.lazy(() => import("./pages/coach/CoachMatchReport.jsx"));
 const CoachMatchVideoCoding = React.lazy(() => import("./pages/coach/CoachMatchVideoCoding.jsx"));
+const CoachMatchCamera = React.lazy(() => import("./pages/coach/CoachMatchCamera.jsx"));
 const CoachCompetitions = React.lazy(() => import("./pages/coach/CoachCompetitions.jsx"));
 const CoachEnrollments = React.lazy(() => import("./pages/coach/CoachEnrollments.jsx"));
 const PublicClubPage = React.lazy(() => import("./pages/PublicClubPage.jsx"));
@@ -224,6 +225,7 @@ const router = createBrowserRouter([
               { path: "teams/:teamId/matches/:matchId/live", element: <CoachMatchLive /> },
               { path: "teams/:teamId/matches/:matchId/report", element: <CoachMatchReport /> },
               { path: "teams/:teamId/matches/:matchId/video", element: <CoachMatchVideoCoding /> },
+              { path: "teams/:teamId/matches/:matchId/camera", element: <CoachMatchCamera /> },
               { path: "attendance", element: <CoachAttendanceTeams /> },
               { path: "schedule", element: <CoachSchedule /> },
               { path: "competitions", element: <CoachCompetitions /> },
