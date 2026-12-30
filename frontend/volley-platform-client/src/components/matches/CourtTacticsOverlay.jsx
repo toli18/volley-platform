@@ -51,7 +51,7 @@ export default function CourtTacticsOverlay({
     if (!rect.width || !rect.height) return null;
     return {
       x: ((e.clientX - rect.left) / rect.width) * 100,
-      y: viewToLogicalY(((e.clientY - rect.top) / rect.height) * 100),
+      y: viewToLogicalY(((e.clientY - rect.top) / rect.height) * 100, true),
     };
   };
 
@@ -181,7 +181,7 @@ export default function CourtTacticsOverlay({
       <svg
         ref={svgRef}
         className={`courtTacticsOverlay${tool === "move" ? " is-active" : ""}${drawingActive ? " is-draw" : ""}`}
-        viewBox="0 -33.3 100 133.3"
+        viewBox="0 -100 100 200"
         preserveAspectRatio="none"
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
@@ -254,7 +254,7 @@ export default function CourtTacticsOverlay({
           key={attacker.id}
           type="button"
           className={`courtTacticsAttacker${activeId === attacker.id ? " is-active" : ""}`}
-          style={{ left: `${attacker.x}%`, top: `${logicalToViewY(attacker.y)}%` }}
+          style={{ left: `${attacker.x}%`, top: `${logicalToViewY(attacker.y, true)}%` }}
           onPointerDown={(e) => onAttackerPointerDown(e, attacker)}
           aria-pressed={activeId === attacker.id}
           aria-label={`Нападател ${attacker.label}`}
@@ -265,7 +265,7 @@ export default function CourtTacticsOverlay({
       <button
         type="button"
         className="courtTacticsHitter"
-        style={{ left: `${hitter.x}%`, top: `${logicalToViewY(hitter.y)}%` }}
+        style={{ left: `${hitter.x}%`, top: `${logicalToViewY(hitter.y, true)}%` }}
         onPointerDown={onHitterPointerDown}
         onPointerMove={onHitterPointerMove}
         onPointerUp={onHitterPointerUp}

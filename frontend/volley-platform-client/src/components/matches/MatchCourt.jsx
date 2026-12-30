@@ -263,7 +263,7 @@ export default function MatchCourt({
     const x = ((e.clientX - rect.left) / rect.width) * 100;
     const topPct = ((e.clientY - rect.top) / rect.height) * 100;
     if (!isTactical) return clampCourtPct(x, topPct);
-    return { x: Math.min(100, Math.max(0, x)), y: viewToLogicalY(topPct) };
+    return { x: Math.min(100, Math.max(0, x)), y: viewToLogicalY(topPct, tacticsMode) };
   };
 
   /** Pick chip by visual screen position (nearest center). */
@@ -695,7 +695,7 @@ export default function MatchCourt({
           ? positionShort(player.position)
           : null;
     const pos = chipPositions[zone] || { x: 50, y: 50 };
-    const viewY = isTactical ? logicalToViewY(pos.y) : pos.y;
+    const viewY = isTactical ? logicalToViewY(pos.y, tacticsMode) : pos.y;
     const stackZ = isDrag ? 40 : isActive ? 30 : 10 + Math.round(Number(pos.y) || 50);
     const edgeRight = isTactical && Number(pos.x) >= 72;
     const tacticBlockers = tacticsMode ? pickBlockers(courtPlayers) : [];
@@ -882,9 +882,9 @@ export default function MatchCourt({
                     <line
                       key={`f-${f.a}-${f.b}`}
                       x1={a.x}
-                      y1={logicalToViewY(a.y)}
+                      y1={logicalToViewY(a.y, tacticsMode)}
                       x2={b.x}
-                      y2={logicalToViewY(b.y)}
+                      y2={logicalToViewY(b.y, tacticsMode)}
                       className="matchCourtAlignLine matchCourtAlignLine--fault"
                     />
                   );
@@ -897,9 +897,9 @@ export default function MatchCourt({
                     <line
                       key={`w-${f.a}-${f.b}`}
                       x1={a.x}
-                      y1={logicalToViewY(a.y)}
+                      y1={logicalToViewY(a.y, tacticsMode)}
                       x2={b.x}
-                      y2={logicalToViewY(b.y)}
+                      y2={logicalToViewY(b.y, tacticsMode)}
                       className="matchCourtAlignLine matchCourtAlignLine--warn"
                     />
                   );
@@ -962,10 +962,10 @@ export default function MatchCourt({
 
       {tacticsMode ? (
         <div className="courtTacticsBar" role="toolbar" aria-label="Блок и защита">
-          <button type="button" className={shadowOn ? "is-on" : ""} aria-pressed={shadowOn} onClick={() => setShadowOn((on) => !on)}>
+          <button type="button" className={`courtTacticsBarBtn--lg${shadowOn ? " is-on" : ""}`} aria-pressed={shadowOn} onClick={() => setShadowOn((on) => !on)}>
             Блок-сянка
           </button>
-          <button type="button" className={arrowsOn ? "is-on" : ""} aria-pressed={arrowsOn} onClick={() => setArrowsOn((on) => !on)}>
+          <button type="button" className={`courtTacticsBarBtn--lg${arrowsOn ? " is-on" : ""}`} aria-pressed={arrowsOn} onClick={() => setArrowsOn((on) => !on)}>
             Стрелки защита
           </button>
           {[
@@ -973,12 +973,19 @@ export default function MatchCourt({
             ["pencil", "Молив"],
             ["arrow", "Стрелка"],
           ].map(([id, label]) => (
-            <button key={id} type="button" className={tacticsTool === id ? "is-on" : ""} aria-pressed={tacticsTool === id} onClick={() => setTacticsTool(id)}>
+            <button
+              key={id}
+              type="button"
+              className={`${id === "move" ? "" : "courtTacticsBarBtn--lg "}${tacticsTool === id ? "is-on" : ""}`.trim()}
+              aria-pressed={tacticsTool === id}
+              onClick={() => setTacticsTool(id)}
+            >
               {label}
             </button>
           ))}
           <button
             type="button"
+            className="courtTacticsBarBtn--lg"
             onClick={() => {
               setDrawings([]);
               setHitter({ x: 62, y: -8 });

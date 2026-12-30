@@ -10879,6 +10879,18 @@ button.matchChipSlot:not(:disabled) {
   margin-top: 6px;
   padding-top: 2px;
 }
+.courtTacticsFocus .matchCourtField--tactical .matchCourtOppZone {
+  height: 50%;
+}
+.courtTacticsFocus .matchCourtField--tactical .matchCourtNetLine {
+  top: 50%;
+}
+.courtTacticsFocus .matchCourtField--tactical .matchCourtAttackLine {
+  top: 33.35%;
+}
+.courtTacticsFocus .matchCourtField--tactical .matchCourtAttackLine--ours {
+  top: 66.65%;
+}
 .matchLiveSideSelected {
   justify-content: flex-start;
   text-align: left;
@@ -16191,6 +16203,7 @@ body:has(.publicWatchPage--fs) {
 .courtTacticsBar {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: center;
   gap: 4px;
   padding: 4px 2px 2px;
@@ -16204,6 +16217,11 @@ body:has(.publicWatchPage--fs) {
   color: #e2e8f0;
   font-size: 11px;
   font-weight: 700;
+}
+.courtTacticsBar button.courtTacticsBarBtn--lg {
+  min-height: 40px;
+  padding: 8px 14px;
+  font-size: 14px;
 }
 .courtTacticsBar button.is-on,
 .matchCourtTacticsBtn.is-active {
